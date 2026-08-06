@@ -1,0 +1,238 @@
+[
+  {
+    "id": "dec-8812",
+    "at": "2026-08-04T13:50:00Z",
+    "operator": "M. Reyes",
+    "plate": "T-4471-K",
+    "decision": "override",
+    "sentence": "M. Reyes released T-4471-K as a scheduled delivery instead of towing it. Permit 4471 covers the north fire lane until 14:30.",
+    "authorises": {
+      "permit": "4471",
+      "until": "2026-08-04T14:30:00Z"
+    },
+    "kind": "decision",
+    "proposed": {
+      "id": "tow",
+      "label": "Dispatch tow to north fire lane",
+      "band": "clear"
+    },
+    "took": {
+      "id": "hold",
+      "label": "Log as permitted, hold until 14:30",
+      "reversibility": "reversible"
+    },
+    "outcome": "Permit 4471 covers the north fire lane until 14:30."
+  },
+  {
+    "id": "dec-8806",
+    "at": "2026-08-04T13:31:00Z",
+    "operator": "M. Reyes",
+    "plate": "K-3390-D",
+    "decision": "approve",
+    "sentence": "",
+    "kind": "decision",
+    "proposed": {
+      "id": "tone",
+      "label": "Sound the bay 2 warning tone",
+      "band": "check"
+    },
+    "took": {
+      "id": "tone",
+      "label": "Sound the bay 2 warning tone",
+      "reversibility": "reversible"
+    },
+    "outcome": "The tone played in bay 2. The driver moved off the walkway."
+  },
+  {
+    "id": "dec-8801",
+    "at": "2026-08-04T12:58:00Z",
+    "operator": "M. Reyes",
+    "plate": "H-7712-C",
+    "decision": "override",
+    "sentence": "",
+    "kind": "decision",
+    "proposed": {
+      "id": "tow",
+      "label": "Dispatch tow to the south fire lane",
+      "band": "clear"
+    },
+    "demotedBecause": "the agent reads the lane, it cannot read the maintenance board",
+    "took": {
+      "id": "radio",
+      "label": "Radio the dock supervisor",
+      "reversibility": "correctable"
+    },
+    "outcome": "The dock supervisor was raised on channel 2. The lift engineer was already working on it."
+  },
+  {
+    "id": "cor-8801",
+    "at": "2026-08-04T13:04:00Z",
+    "operator": "M. Reyes",
+    "plate": "H-7712-C",
+    "decision": "override",
+    "sentence": "M. Reyes corrected it: radio again to stand down.",
+    "kind": "correction",
+    "corrects": "dec-8801",
+    "outcome": "A new action, not an undo — radio the dock supervisor still happened."
+  },
+  {
+    "id": "dec-8797",
+    "at": "2026-08-04T11:42:00Z",
+    "operator": "D. Okonkwo",
+    "plate": "R-1180-S",
+    "decision": "reject",
+    "sentence": "",
+    "kind": "decision",
+    "proposed": {
+      "id": "tone",
+      "label": "Sound the bay 4 warning tone",
+      "band": "check"
+    },
+    "rejectedFor": {
+      "id": "marshal",
+      "label": "That is the marshal, they are meant to be there"
+    },
+    "outcome": "The frame was flagged for the detection review queue."
+  },
+  {
+    "id": "dec-8791",
+    "at": "2026-08-04T10:16:00Z",
+    "operator": "D. Okonkwo",
+    "plate": "V-9021-B",
+    "decision": "override",
+    "sentence": "",
+    "kind": "decision",
+    "proposed": {
+      "id": "through",
+      "label": "Let it through as a walk-up",
+      "band": "clear"
+    },
+    "took": {
+      "id": "ask",
+      "label": "Hold the barrier and ask for a booking reference",
+      "reversibility": "reversible"
+    },
+    "outcome": "The driver was asked over the gate intercom. The booking was under the haulier, not the plate."
+  },
+  {
+    "id": "dec-8788",
+    "at": "2026-08-04T09:47:00Z",
+    "operator": "D. Okonkwo",
+    "plate": "B-4402-N",
+    "decision": "override",
+    "sentence": "",
+    "kind": "decision",
+    "proposed": {
+      "id": "stop",
+      "label": "Stop the bay 1 conveyor",
+      "band": "review"
+    },
+    "demotedBecause": "the agent reads the bay, it cannot read the shift roster",
+    "took": {
+      "id": "radio",
+      "label": "Radio the bay 1 marshal",
+      "reversibility": "correctable"
+    },
+    "outcome": "The bay 1 marshal was raised on channel 2. The line kept running."
+  },
+  {
+    "id": "dec-8784",
+    "at": "2026-08-04T08:55:00Z",
+    "operator": "D. Okonkwo",
+    "plate": "G-2245-T",
+    "decision": "override",
+    "sentence": "",
+    "kind": "decision",
+    "proposed": {
+      "id": "tow",
+      "label": "Dispatch tow to the east loading bay",
+      "band": "clear"
+    },
+    "took": {
+      "id": "hold",
+      "label": "Log as permitted, hold until 09:15",
+      "reversibility": "reversible"
+    },
+    "reversed": true,
+    "outcome": "Nothing was dispatched, and nothing left this console."
+  },
+  {
+    "id": "dec-8770",
+    "at": "2026-08-03T09:18:00Z",
+    "operator": "M. Reyes",
+    "plate": "T-4471-K",
+    "decision": "override",
+    "sentence": "M. Reyes radioed the dock supervisor instead of towing T-4471-K. Same lane, same delivery window.",
+    "kind": "decision",
+    "proposed": {
+      "id": "tow",
+      "label": "Dispatch tow to north fire lane",
+      "band": "clear"
+    },
+    "took": {
+      "id": "radio",
+      "label": "Radio the dock supervisor",
+      "reversibility": "correctable"
+    },
+    "outcome": "Same lane, same delivery window. The agent kept watching."
+  },
+  {
+    "id": "dec-8752",
+    "at": "2026-08-02T16:03:00Z",
+    "operator": "A. Fenwick",
+    "plate": "M-6614-P",
+    "decision": "reject",
+    "sentence": "",
+    "kind": "decision",
+    "proposed": {
+      "id": "tow",
+      "label": "Dispatch tow to the north fire lane",
+      "band": "clear"
+    },
+    "rejectedFor": {
+      "id": "misaimed",
+      "label": "Stop proposing on camera 7 until it is checked"
+    },
+    "outcome": "Camera 7 went quiet and was queued for maintenance. It came back on 3 Aug."
+  },
+  {
+    "id": "dec-8703",
+    "at": "2026-08-01T09:04:00Z",
+    "operator": "D. Okonkwo",
+    "plate": "T-4471-K",
+    "decision": "override",
+    "sentence": "D. Okonkwo logged T-4471-K as permitted instead of towing it. Permit 4471, unloading until 09:30.",
+    "kind": "decision",
+    "proposed": {
+      "id": "tow",
+      "label": "Dispatch tow to north fire lane",
+      "band": "clear"
+    },
+    "took": {
+      "id": "hold",
+      "label": "Log as permitted, hold until 09:30",
+      "reversibility": "reversible"
+    },
+    "outcome": "Permit 4471, unloading until 09:30."
+  },
+  {
+    "id": "dec-8664",
+    "at": "2026-07-30T22:41:00Z",
+    "operator": "D. Okonkwo",
+    "plate": "V-9021-B",
+    "decision": "approve",
+    "sentence": "",
+    "kind": "decision",
+    "proposed": {
+      "id": "tow",
+      "label": "Dispatch tow to the south fire lane",
+      "band": "clear"
+    },
+    "took": {
+      "id": "tow",
+      "label": "Dispatch tow to the south fire lane",
+      "reversibility": "final"
+    },
+    "outcome": "Team A removed it at 23:06. The haulier was billed."
+  }
+]

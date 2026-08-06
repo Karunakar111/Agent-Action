@@ -1,0 +1,237 @@
+[
+  {
+    "id": "evt-2291",
+    "camera": "Dock camera 3",
+    "zone": "North fire lane",
+    "recordedAt": "2026-08-04T14:12:00Z",
+    "plate": "T-4471-K",
+    "detection": {
+      "summary": "Trailer stationary in fire lane, 6 min",
+      "band": "clear",
+      "note": "There is a trailer, it is stationary, and it is across the lane."
+    },
+    "agentAction": {
+      "band": "clear"
+    },
+    "proposal": {
+      "id": "tow",
+      "label": "Dispatch tow to north fire lane",
+      "reversibility": "final",
+      "consequence": "The trailer is removed and the haulier is billed.",
+      "outcome": "Team B is en route, ETA 6 min. The haulier has been billed.",
+      "key": "1"
+    },
+    "alternatives": [
+      {
+        "id": "hold",
+        "label": "Log as permitted, hold until 14:30",
+        "reversibility": "reversible",
+        "consequence": "The agent stops proposing on this plate until 14:30.",
+        "progressive": "Logging as permitted, holding until 14:30",
+        "outcome": "The agent stopped proposing on this plate until 14:30.",
+        "key": "2"
+      },
+      {
+        "id": "radio",
+        "label": "Radio the dock supervisor",
+        "reversibility": "correctable",
+        "correctingAction": "Radio again to stand down",
+        "correctionCost": "A second call on channel 2. The supervisor stands down; the trailer is still in the lane.",
+        "consequence": "The supervisor is raised. The agent keeps watching.",
+        "outcome": "The dock supervisor was raised on channel 2. The agent kept watching.",
+        "key": "3"
+      }
+    ],
+    "rejectReasons": [
+      {
+        "id": "handled",
+        "label": "Already handled on the radio",
+        "consequence": "Nothing is dispatched. The agent proposes again in about 6 minutes.",
+        "reversibility": "reversible",
+        "progressive": "Closing the proposal, nothing dispatched",
+        "outcome": "Nothing was dispatched. The agent proposes again in about 6 minutes.",
+        "key": "a"
+      },
+      {
+        "id": "notlane",
+        "label": "Not in the lane, the box is wrong",
+        "consequence": "The frame is flagged for the detection review queue.",
+        "reversibility": "reversible",
+        "progressive": "Flagging the frame for detection review",
+        "outcome": "The frame was flagged for the detection review queue.",
+        "key": "b"
+      },
+      {
+        "id": "leaving",
+        "label": "It is already pulling out",
+        "consequence": "Nothing is dispatched. The agent proposes again in about 6 minutes.",
+        "reversibility": "reversible",
+        "progressive": "Closing the proposal, nothing dispatched",
+        "outcome": "Nothing was dispatched. The agent proposes again in about 6 minutes.",
+        "key": "c"
+      },
+      {
+        "id": "misaimed",
+        "label": "Stop proposing on camera 3 until it is checked",
+        "consequence": "Camera 3 goes quiet and is queued for maintenance. The other five keep watching.",
+        "reversibility": "correctable",
+        "correctingAction": "Bring camera 3 back",
+        "correctionCost": "Camera 3 starts proposing again at once. It stays queued for maintenance.",
+        "outcome": "Camera 3 went quiet and is queued for maintenance. The other five kept watching.",
+        "key": "d"
+      }
+    ],
+    "reasoning": [
+      "It is across the north fire lane, not backed into a bay.",
+      "Blocking a fire lane past 5 minutes is a tow under the site rules.",
+      "No dock supervisor has claimed it on the radio log.",
+      "The rear doors are shut, so it does not read as actively unloading."
+    ],
+    "frame": {
+      "scene": "dock",
+      "cameraLabel": "DOCK-03",
+      "boxLabel": "trailer"
+    }
+  },
+  {
+    "id": "evt-2292",
+    "camera": "Gate camera 1",
+    "zone": "Main gate",
+    "recordedAt": "2026-08-04T14:19:00Z",
+    "plate": "R-2208-M",
+    "detection": {
+      "summary": "Van at the barrier with no booking on file, 2 min",
+      "band": "clear",
+      "note": "There is a van, it is at the barrier, and it has not moved."
+    },
+    "agentAction": {
+      "band": "clear"
+    },
+    "proposal": {
+      "id": "ask",
+      "label": "Hold the barrier and ask for a booking reference",
+      "reversibility": "reversible",
+      "consequence": "The driver is asked over the gate intercom. Nothing is logged yet.",
+      "progressive": "Holding the barrier, asking for a booking reference",
+      "outcome": "The driver was asked over the gate intercom. Nothing was logged.",
+      "key": "1"
+    },
+    "alternatives": [
+      {
+        "id": "through",
+        "label": "Let it through as a walk-up",
+        "reversibility": "correctable",
+        "correctingAction": "Call the gate to turn it around",
+        "correctionCost": "The van is already inside, so turning it around means an escort back to the gate.",
+        "consequence": "The van enters and is logged as unbooked.",
+        "outcome": "The van entered and was logged as unbooked.",
+        "key": "2"
+      }
+    ],
+    "rejectReasons": [
+      {
+        "id": "known",
+        "label": "Known regular, no booking needed",
+        "consequence": "Nothing is dispatched. The agent proposes again on the next visit.",
+        "reversibility": "reversible",
+        "progressive": "Closing the proposal, nothing dispatched",
+        "outcome": "Nothing was dispatched. The agent proposes again on the next visit.",
+        "key": "a"
+      },
+      {
+        "id": "gone",
+        "label": "It has already reversed out",
+        "consequence": "Nothing is dispatched. The proposal closes.",
+        "reversibility": "reversible",
+        "progressive": "Closing the proposal, nothing dispatched",
+        "outcome": "Nothing was dispatched. The proposal closed.",
+        "key": "b"
+      }
+    ],
+    "reasoning": [
+      "No booking matches this plate for today.",
+      "It has been at the barrier for 2 minutes without using the intercom."
+    ],
+    "frame": {
+      "scene": "gate",
+      "cameraLabel": "GATE-01",
+      "boxLabel": "van"
+    }
+  },
+  {
+    "id": "evt-2293",
+    "camera": "Dock camera 5",
+    "zone": "Bay 4",
+    "recordedAt": "2026-08-04T14:24:00Z",
+    "plate": "—",
+    "detection": {
+      "summary": "Someone on foot in the vehicle lane of bay 4, 40 s",
+      "band": "check",
+      "note": "The shape is upright and moving, but the high-vis is not readable."
+    },
+    "agentAction": {
+      "band": "check"
+    },
+    "proposal": {
+      "id": "tone",
+      "label": "Sound the bay 4 warning tone",
+      "reversibility": "reversible",
+      "consequence": "A tone plays in bay 4. Nothing stops moving.",
+      "progressive": "Sounding the bay 4 warning tone",
+      "outcome": "The tone played in bay 4. Nothing stopped moving.",
+      "key": "1"
+    },
+    "alternatives": [
+      {
+        "id": "stop",
+        "label": "Stop the bay 4 conveyor",
+        "reversibility": "correctable",
+        "correctingAction": "Restart it from the bay 4 panel",
+        "correctionCost": "About 4 minutes of line time, and the bay 4 crew stood waiting for it.",
+        "consequence": "The line halts. Restarting it costs about 4 minutes.",
+        "outcome": "The line halted. Nothing on the bay 4 belt is moving.",
+        "key": "2"
+      },
+      {
+        "id": "radio5",
+        "label": "Radio the bay 4 marshal",
+        "reversibility": "correctable",
+        "correctingAction": "Radio again to stand down",
+        "correctionCost": "A second call on channel 2. The marshal stands down; the bay keeps running.",
+        "consequence": "The marshal is raised. The agent keeps watching.",
+        "outcome": "The bay 4 marshal was raised on channel 2. The agent kept watching.",
+        "key": "3"
+      }
+    ],
+    "rejectReasons": [
+      {
+        "id": "marshal",
+        "label": "That is the marshal, they are meant to be there",
+        "consequence": "The frame is flagged for the detection review queue.",
+        "reversibility": "reversible",
+        "progressive": "Flagging the frame for detection review",
+        "outcome": "The frame was flagged for the detection review queue.",
+        "key": "a"
+      },
+      {
+        "id": "shadow",
+        "label": "It is a shadow, not a person",
+        "consequence": "The frame is flagged for the detection review queue.",
+        "reversibility": "reversible",
+        "progressive": "Flagging the frame for detection review",
+        "outcome": "The frame was flagged for the detection review queue.",
+        "key": "b"
+      }
+    ],
+    "reasoning": [
+      "The shape is upright and moving against the flow of the bay.",
+      "It is between the conveyor and the trailer, where vehicles reverse.",
+      "High-vis is not clearly visible, so this may be a marshal out of kit."
+    ],
+    "frame": {
+      "scene": "bay",
+      "cameraLabel": "DOCK-05",
+      "boxLabel": "person?"
+    }
+  }
+]
