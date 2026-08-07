@@ -8,17 +8,16 @@ import type { Outcome } from "@/lib/trail";
 /**
  * How long a reversible decision stays undoable.
  *
- * Eight seconds is the brief's number. It is only enough because the strip
- * leads with the plate — the operator has already moved to the next card, so
- * the window is spent reading something else, and a glance has to be
- * decisive. One constant, so it is one line to widen.
+ * The strip leads with the plate because the queue has already advanced —
+ * the operator is reading a different case by the time this appears, so a
+ * glance has to be decisive. One constant, so it is one line to widen.
  */
 export const UNDO_SECONDS = 8;
 
 /**
  * Only one of these exists at a time. A second decision supersedes the first
  * rather than stacking — two live countdowns would be two things to track
- * while reading a third, and at this viewport the second strip is overflow.
+ * while reading a third.
  */
 export type Strip =
   | {
@@ -41,11 +40,6 @@ export type Strip =
       correctionCost: string;
     }
   | { kind: "undone"; where: string };
-
-/** The event, first. Everything else on the strip depends on knowing it. */
-function Subject({ where }: { where: string }) {
-  return <span className="font-mono text-xs text-faint">{where}</span>;
-}
 
 /**
  * The digits tick, so they are hidden from screen readers — the sentence
@@ -73,9 +67,8 @@ function Countdown({ deadline, onExpire }: { deadline: number; onExpire: () => v
   // A number, not a depleting bar: globals.css zeroes every animation under
   // prefers-reduced-motion, which would leave a bar stuck at its end state.
   return (
-    // The clock accent, same as the permit window: both are time running out.
-    <span aria-hidden="true" className="font-mono text-base tabular-nums text-clock">
-      {left}s
+    <span aria-hidden="true" className="font-mono text-[13px] tabular-nums text-dim">
+      {left}s left
     </span>
   );
 }
@@ -93,59 +86,55 @@ export function DecisionStrip({
   onDismiss: () => void;
 }) {
   return (
-    <div className="shrink-0 border-b border-line bg-bg">
-      <div className="mx-auto flex w-full max-w-[88rem] flex-wrap items-center gap-x-5 gap-y-2 px-8 py-2">
+    <div className="shrink-0 border-b border-line bg-raised">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
+        <span className="font-mono text-[12px] text-muted">{strip.where}</span>
+
         {strip.kind === "reversible" ? (
           <>
-            <Subject where={strip.where} />
-            <p aria-live="polite" className="flex-1 text-sm text-text">
-              {strip.progressive} —{" "}
-              <span className="text-faint">undo, or until your next decision</span>
+            <p aria-live="polite" className="flex-1 text-[13px] text-text">
+              {strip.progressive}
             </p>
             <Countdown deadline={strip.deadline} onExpire={onCommit} />
             <button
               type="button"
               onClick={onUndo}
               aria-label={`Undo ${tookLabelOf(strip.entry).toLowerCase()} on ${strip.where}`}
-              className="border border-line-strong px-4 py-1.5 text-sm text-text hover:border-agree"
+              className="rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
             >
-              Undo <kbd className="ml-1 font-mono text-xs text-dim">u</kbd>
+              Undo <kbd className="ml-1 font-mono text-[11px] text-muted">u</kbd>
             </button>
           </>
         ) : strip.kind === "committed" ? (
           <>
             {/* The window closed. Stated as fact, with nothing offered —
                 there is no undo here, disabled or otherwise. */}
-            <Subject where={strip.where} />
-            {/* The outcome only. The label is an instruction — "log as
-                permitted" — and an instruction cannot state what happened. */}
-            <p aria-live="polite" className="flex-1 text-sm text-text">
+            <p aria-live="polite" className="flex-1 text-[13px] text-dim">
               {strip.entry.outcome}
             </p>
-            <button
-              type="button"
-              onClick={onDismiss}
-              className="text-xs text-faint underline decoration-line-strong underline-offset-4 hover:text-text"
-            >
-              Dismiss
-            </button>
+            <Dismiss onDismiss={onDismiss} />
           </>
         ) : (
           <>
-            <Subject where={strip.where} />
-            <p aria-live="polite" className="flex-1 text-sm text-dim">
+            <p aria-live="polite" className="flex-1 text-[13px] text-dim">
               Not logged. Back in the queue, next up.
             </p>
-            <button
-              type="button"
-              onClick={onDismiss}
-              className="text-xs text-faint underline decoration-line-strong underline-offset-4 hover:text-text"
-            >
-              Dismiss
-            </button>
+            <Dismiss onDismiss={onDismiss} />
           </>
         )}
       </div>
     </div>
+  );
+}
+
+function Dismiss({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onDismiss}
+      className="rounded-[4px] px-2 py-1 text-[12px] text-muted hover:text-text"
+    >
+      Dismiss
+    </button>
   );
 }

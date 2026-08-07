@@ -5,6 +5,7 @@
     "zone": "North fire lane",
     "recordedAt": "2026-08-04T14:12:00Z",
     "plate": "T-4471-K",
+    "policy": "FL-05 · fire lane obstruction",
     "detection": {
       "summary": "Trailer stationary in fire lane, 6 min",
       "band": "clear",
@@ -99,6 +100,7 @@
     "zone": "Main gate",
     "recordedAt": "2026-08-04T14:19:00Z",
     "plate": "R-2208-M",
+    "policy": "GA-02 · unbooked arrivals",
     "detection": {
       "summary": "Van at the barrier with no booking on file, 2 min",
       "band": "clear",
@@ -164,6 +166,7 @@
     "zone": "Bay 4",
     "recordedAt": "2026-08-04T14:24:00Z",
     "plate": "—",
+    "policy": "BY-11 · pedestrian separation",
     "detection": {
       "summary": "Someone on foot in the vehicle lane of bay 4, 40 s",
       "band": "check",

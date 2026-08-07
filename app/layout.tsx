@@ -15,8 +15,16 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Agent console — triage",
-  description: "An agent proposes an action. An operator decides.",
+  metadataBase: new URL("https://agent-action.vercel.app"),
+  title: {
+    default: "Agent Action — human oversight for autonomous operations",
+    template: "%s",
+  },
+  description:
+    "A human-in-the-loop console where an AI agent monitors camera events and recommends operational actions. The operator makes the final decision.",
+  applicationName: "Agent Action",
+  authors: [{ name: "Karunakar Kadari", url: "https://www.uxkaka.com" }],
+  creator: "Karunakar Kadari",
 };
 
 export default function RootLayout({

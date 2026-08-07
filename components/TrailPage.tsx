@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ActivityTrail } from "./ActivityTrail";
-import { ConsoleMain } from "./ConsoleHeader";
 import { useConsole } from "./ConsoleProvider";
 import { FILTER_CYCLE, correctableInView } from "@/lib/trail";
 import type { TrailFilter } from "@/lib/trail";
@@ -47,14 +46,14 @@ export function TrailPage() {
   }, [correct, entries, filter, openCorrections, router]);
 
   return (
-    <ConsoleMain title="Trail">
+    <main className="min-h-0 flex-1 overflow-y-auto">
       <ActivityTrail
         entries={entries}
         filter={filter}
         correctable={openCorrections}
+        onFilter={setFilter}
         onCorrect={correct}
-        onClose={() => router.push("/console")}
       />
-    </ConsoleMain>
+    </main>
   );
 }

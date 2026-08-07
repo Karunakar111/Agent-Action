@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { TrailPage } from "@/components/TrailPage";
 
 export const metadata: Metadata = {
-  title: "Agent console — trail",
-  description: "Every decision an operator made, and what the agent had proposed.",
+  title: "Activity — Agent Action",
+  description: "Every decision an operator made, what the agent had proposed, and what happened.",
 };
 
 export default function Page() {

@@ -1,0 +1,194 @@
+"use client";
+
+import { Chip } from "./StatusChip";
+import type { Action, Decision, RejectReason, Reversibility, TriageEvent } from "@/lib/types";
+
+/**
+ * Risk stated as a short label plus a sentence, never colour alone.
+ *
+ * Only `final` gets the red: it is the only class where being wrong cannot
+ * be walked back. Reversible and correctable are neutral, because taking a
+ * different action from the agent is not an error.
+ */
+const RISK: Record<Reversibility, { label: string; chip: string }> = {
+  reversible: { label: "Reversible", chip: "border-line-strong text-dim" },
+  correctable: { label: "Correctable", chip: "border-line-strong text-dim" },
+  final: { label: "Final action", chip: "border-final/60 bg-final-dim text-final-strong" },
+};
+
+function costSentence(of: Pick<Action, "reversibility" | "correctingAction">) {
+  if (of.reversibility === "reversible") {
+    return "Can be undone here for 8 seconds. Nothing leaves this console until then.";
+  }
+  if (of.reversibility === "correctable") {
+    return `Happens immediately. It can be followed by: ${of.correctingAction}.`;
+  }
+  return "This cannot be undone or corrected.";
+}
+
+/**
+ * What the operator can do, and what each option costs.
+ *
+ * The agent's recommendation sits at the top with its consequence spelled
+ * out; the alternatives sit below it in neutral styling, because the whole
+ * point of the console is that disagreeing must not feel like erroring.
+ */
+export function DecisionPanel({
+  event,
+  armed,
+  gated,
+  blocked,
+  retrying,
+  rejectOpen,
+  onPressProposal,
+  onOpenReject,
+  onCloseReject,
+  onDecide,
+}: {
+  event: TriageEvent;
+  armed: boolean;
+  gated: boolean;
+  blocked: boolean;
+  retrying: boolean;
+  rejectOpen: boolean;
+  onPressProposal: () => void;
+  onOpenReject: () => void;
+  onCloseReject: () => void;
+  onDecide: (decision: Decision, action: Action | null, reason?: RejectReason) => void;
+}) {
+  const risk = RISK[event.proposal.reversibility];
+  const approvable = armed && !blocked;
+
+  return (
+    <aside
+      aria-label="Decision"
+      className="flex min-h-0 flex-col overflow-y-auto border-t border-line bg-surface xl:border-t-0"
+    >
+      <div className="border-b border-line px-4 py-3.5">
+        <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
+          Agent recommendation
+        </h2>
+        <p className="mt-2 text-[16px] leading-snug text-text">{event.proposal.label}</p>
+
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <Chip className={risk.chip}>{risk.label}</Chip>
+        </div>
+        <p className="mt-2 text-[13px] leading-relaxed text-dim">
+          {event.proposal.consequence} {costSentence(event.proposal)}
+        </p>
+
+        <button
+          type="button"
+          onClick={onPressProposal}
+          aria-describedby="approve-note"
+          disabled={blocked && retrying}
+          className={`mt-3.5 w-full rounded-[4px] px-4 py-2.5 text-left text-[14px] font-medium ${
+            approvable
+              ? "bg-primary text-white hover:bg-primary-strong"
+              : "border border-line-strong bg-raised text-text hover:border-primary"
+          }`}
+        >
+          <span className="flex items-center justify-between gap-3">
+            <span>
+              {blocked
+                ? retrying
+                  ? "Loading reasoning…"
+                  : "Load reasoning to approve"
+                : armed
+                  ? `Approve — ${event.proposal.label.toLowerCase()}`
+                  : "Review conflicting record to approve"}
+            </span>
+            <kbd className="font-mono text-[11px] opacity-70">
+              {blocked ? "" : armed && gated ? "↵" : event.proposal.key}
+            </kbd>
+          </span>
+        </button>
+        {!approvable && (
+          <p id="approve-note" className="mt-2 text-[12px] leading-relaxed text-muted">
+            {blocked
+              ? "Approval stays unavailable while the agent's reasoning is missing."
+              : "Agreeing here overrides an operator who already decided. Read their record first."}
+          </p>
+        )}
+      </div>
+
+      <div className="border-b border-line px-4 py-3.5">
+        <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
+          Operator alternatives
+        </h2>
+        <ul className="mt-2.5 space-y-2.5">
+          {event.alternatives.map((alt) => (
+            <li key={alt.id}>
+              <button
+                type="button"
+                onClick={() => onDecide("override", alt)}
+                className="w-full rounded-[4px] border border-line-strong bg-raised px-3.5 py-2.5 text-left hover:border-primary"
+              >
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="text-[14px] text-text">{alt.label}</span>
+                  <kbd className="font-mono text-[11px] text-muted">{alt.key}</kbd>
+                </span>
+                <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <Chip className={RISK[alt.reversibility].chip}>
+                    {RISK[alt.reversibility].label}
+                  </Chip>
+                </span>
+                <span className="mt-1.5 block text-[12px] leading-relaxed text-muted">
+                  {alt.consequence}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="px-4 py-3.5">
+        <button
+          type="button"
+          onClick={rejectOpen ? onCloseReject : onOpenReject}
+          aria-expanded={rejectOpen}
+          className="w-full rounded-[4px] border border-line px-3.5 py-2 text-left text-[13px] text-dim hover:border-line-strong hover:text-text"
+        >
+          <span className="flex items-baseline justify-between gap-3">
+            <span>Take no action</span>
+            <kbd className="font-mono text-[11px] text-muted">{rejectOpen ? "esc" : "0"}</kbd>
+          </span>
+        </button>
+
+        {rejectOpen ? (
+          <ul className="mt-2.5 space-y-2">
+            {event.rejectReasons.map((reason) => (
+              <li key={reason.id}>
+                <button
+                  type="button"
+                  onClick={() => onDecide("reject", null, reason)}
+                  className="w-full rounded-[4px] border border-line bg-raised px-3 py-2 text-left hover:border-line-strong"
+                >
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="text-[13px] text-text">{reason.label}</span>
+                    <kbd className="font-mono text-[11px] text-muted">{reason.key}</kbd>
+                  </span>
+                  {/* Rejecting is a decision, so it states its class before
+                      the commit too — silencing a camera is not free. */}
+                  <span className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <Chip className={RISK[reason.reversibility].chip}>
+                      {RISK[reason.reversibility].label}
+                    </Chip>
+                  </span>
+                  <span className="mt-1.5 block text-[12px] leading-relaxed text-muted">
+                    {reason.consequence}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-[12px] leading-relaxed text-muted">
+            Asks which of {event.rejectReasons.length} reasons applies. Each one says what it
+            does to the queue.
+          </p>
+        )}
+      </div>
+    </aside>
+  );
+}

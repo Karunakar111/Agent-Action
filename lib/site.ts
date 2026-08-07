@@ -6,7 +6,7 @@ import { OPERATOR } from "./types";
  * scope (CLAUDE.md), so there is one site, one operator and one shift.
  */
 export const SITE = {
-  name: "Northgate depot",
+  name: "Northgate Depot",
   operator: OPERATOR,
   shift: { from: "14:00", to: "22:00" },
   cameras: 6,

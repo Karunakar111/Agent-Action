@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import { Triage } from "@/components/Triage";
+
+export const metadata: Metadata = {
+  title: "Review queue — Agent Action",
+  description:
+    "Camera events awaiting an operator decision, with the agent's recommendation and the records it cannot see.",
+};
 
 export default async function Page({
   searchParams,

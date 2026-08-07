@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { Chip } from "./StatusChip";
 import { formatClock, formatDay } from "@/lib/events";
 import {
   FILTER_LABEL,
@@ -27,6 +28,15 @@ function when(entry: TrailEntry): string {
   return entry.at.startsWith(SAME_SHIFT) ? clock : `${formatDay(entry.at)}, ${clock}`;
 }
 
+/** The decision type, as a word — never colour alone. */
+function DecisionChip({ entry }: { entry: TrailEntry }) {
+  if (entry.decision === "override") {
+    return <Chip className="border-primary/50 bg-primary-dim text-text">Override</Chip>;
+  }
+  if (entry.decision === "approve") return <Chip>Approved</Chip>;
+  return <Chip>No action</Chip>;
+}
+
 function Entry({
   entry,
   corrections,
@@ -43,21 +53,21 @@ function Entry({
   onCorrect?: () => void;
 }) {
   return (
-    <li className="border-b border-line py-4 last:border-b-0">
-      <p className="text-[15px] leading-relaxed text-text">
-        <span className="font-mono text-xs text-faint">{when(entry)}</span>{" "}
-        <span className="text-faint">—</span> {sentenceOf(entry)}
+    <li className="border-b border-line px-4 py-3.5 last:border-b-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="font-mono text-[12px] text-muted">{when(entry)}</span>
+        <span className="text-[12px] text-dim">{entry.operator}</span>
+        <DecisionChip entry={entry} />
+        {entry.reversed && <Chip>Reversed</Chip>}
+        {corrections.length > 0 && <Chip>Corrected</Chip>}
+      </div>
+
+      <p className="mt-1.5 text-[14px] leading-relaxed text-text">
+        {sentenceOf(entry)}
         {/* A hand-written sentence already carries its own result; appending
             the outcome to it says the same thing twice. */}
         {!entry.sentence && entry.outcome && (
           <span className="text-dim"> {entry.outcome}</span>
-        )}
-        {entry.reversed && (
-          // Said in the margin as well as the sentence, so it survives
-          // skim-reading a page whose whole point is scanning for trouble.
-          <span className="ml-2 font-mono text-[11px] uppercase tracking-wider text-faint">
-            reversed
-          </span>
         )}
       </p>
 
@@ -67,20 +77,19 @@ function Entry({
         that would silently withdraw a control the console had just promised.
       */}
       {open && onCorrect && (
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <button
             type="button"
             onClick={onCorrect}
-            className="border border-disagree/70 bg-surface px-3 py-1.5 text-sm text-text hover:border-disagree"
+            className="rounded-[4px] border border-line-strong bg-raised px-3 py-1.5 text-[13px] text-text hover:border-primary"
           >
             {open.action}
             {correctKey && (
-              <kbd className="ml-2 font-mono text-xs text-dim">{correctKey}</kbd>
+              <kbd className="ml-2 font-mono text-[11px] text-muted">{correctKey}</kbd>
             )}
           </button>
-          <p className="flex-1 text-xs leading-relaxed text-dim">
-            A new action with its own entry — it does not undo the above.{" "}
-            <span className="text-faint">{open.cost}</span>
+          <p className="flex-1 text-[12px] leading-relaxed text-muted">
+            A follow-up action, not an undo. {open.cost}
           </p>
         </div>
       )}
@@ -88,12 +97,12 @@ function Entry({
       {/* A correction is its own entry. It sits under the decision it is
           about so a reader never meets it out of context. */}
       {corrections.length > 0 && (
-        <ul className="mt-3 space-y-2 border-l border-line-strong pl-4">
+        <ul className="mt-2.5 space-y-1.5 border-l border-line-strong pl-3.5">
           {corrections.map((correction) => (
-            <li key={correction.id} className="text-sm leading-relaxed text-dim">
-              <span className="font-mono text-xs text-faint">{when(correction)}</span>{" "}
-              <span className="text-faint">—</span> {sentenceOf(correction)}{" "}
-              <span className="text-faint">{correction.outcome}</span>
+            <li key={correction.id} className="text-[13px] leading-relaxed text-dim">
+              <span className="font-mono text-[11px] text-muted">{when(correction)}</span>{" "}
+              {sentenceOf(correction)}{" "}
+              <span className="text-muted">{correction.outcome}</span>
             </li>
           ))}
         </ul>
@@ -106,21 +115,18 @@ export function ActivityTrail({
   entries,
   filter,
   correctable,
+  onFilter,
   onCorrect,
-  onClose,
 }: {
   entries: TrailEntry[];
   filter: TrailFilter;
   /** Entry id → the correction still open on it. */
   correctable: Map<string, OpenCorrection>;
+  onFilter: (f: TrailFilter) => void;
   onCorrect: (entryId: string) => void;
-  onClose: () => void;
 }) {
   const corrections = useMemo(() => correctionsBy(entries), [entries]);
-  const shown = useMemo(
-    () => newestFirst(topLevel(entries, filter)),
-    [entries, filter],
-  );
+  const shown = useMemo(() => newestFirst(topLevel(entries, filter)), [entries, filter]);
   // Same helper the key handler uses, so the digit shown is the digit that fires.
   const keyed = useMemo(
     () => correctableInView(entries, filter, new Set(correctable.keys())),
@@ -129,33 +135,50 @@ export function ActivityTrail({
   const total = entries.filter((e) => e.kind !== "correction").length;
 
   return (
-    <section aria-label="Activity trail" className="max-w-4xl">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b border-line pb-3">
-        <p className="font-mono text-xs text-faint">
-          {total} decision{total === 1 ? "" : "s"} · showing {FILTER_LABEL[filter]}{" "}
-          <kbd className="ml-1 font-mono text-xs text-dim">f</kbd>
-        </p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="text-xs text-faint underline decoration-line-strong underline-offset-4 hover:text-text"
-        >
-          Back to the queue <kbd className="font-mono">esc</kbd>
-        </button>
-      </div>
+    <section aria-label="Activity" className="mx-auto w-full max-w-4xl px-5 py-5">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <div>
+          <h1 className="text-[17px] font-medium text-text">Activity</h1>
+          <p className="mt-1 text-[13px] text-dim">
+            {total} decision{total === 1 ? "" : "s"} recorded across this shift and earlier
+            ones.
+          </p>
+        </div>
 
-      <div className="pb-3 pt-2">
-        <p className="max-w-2xl text-xs leading-relaxed text-faint">
-          Overrides come first because they are where the agent and the yard
-          disagree — the entries worth reading are the ones where a person knew
-          something the cameras could not see.
-        </p>
-      </div>
+        <div
+          role="group"
+          aria-label="Filter activity"
+          className="flex rounded-[4px] border border-line bg-surface p-0.5"
+        >
+          {(["overrides", "everything", "corrections"] as TrailFilter[]).map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => onFilter(f)}
+              aria-pressed={filter === f}
+              className={`rounded-[3px] px-3 py-1.5 text-[13px] ${
+                filter === f ? "bg-raised text-text" : "text-dim hover:text-text"
+              }`}
+            >
+              {f === "everything" ? "All decisions" : f === "overrides" ? "Overrides" : "Corrections"}
+            </button>
+          ))}
+          <span className="self-center px-2 text-[11px] text-muted">
+            <kbd className="font-mono">f</kbd>
+          </span>
+        </div>
+      </header>
+
+      <p className="mt-3 max-w-2xl text-[12px] leading-relaxed text-muted">
+        Overrides come first because they are where the agent and the yard disagree — the
+        entries worth reading are the ones where a person knew something the cameras could
+        not see.
+      </p>
 
       {shown.length === 0 ? (
         <Empty filter={filter} />
       ) : (
-        <ul>
+        <ul className="mt-4 rounded-[6px] border border-line bg-surface">
           {shown.map((entry) => {
             const open = correctable.get(entry.id);
             const at = keyed.indexOf(entry.id);
@@ -180,19 +203,16 @@ export function ActivityTrail({
 function Empty({ filter }: { filter: TrailFilter }) {
   const copy: Record<TrailFilter, string> = {
     overrides:
-      "Nothing here yet. An entry appears when you pick a different action from the one the agent proposed — this is the view worth reading, because it is where the agent and the yard disagree.",
+      "An entry appears here when an operator picks a different action from the one the agent proposed.",
     everything:
-      "No decisions yet. Every approve, override and no-action lands here, in the order it happened.",
+      "Every approve, override and no-action decision lands here, in the order it happened.",
     corrections:
-      "No corrections yet. When you follow a correctable action with its correcting one — radioing again to stand down, say — both entries appear here, linked.",
+      "When a correctable action is followed by its corrective action, both entries appear here, linked.",
   };
   return (
-    <div className="mt-4 max-w-xl border border-line bg-surface px-6 py-8">
-      <p className="text-[15px] text-text">Nothing under {FILTER_LABEL[filter]}.</p>
-      <p className="mt-2 text-sm leading-relaxed text-dim">{copy[filter]}</p>
-      <p className="mt-3 text-sm text-dim">
-        Press <kbd className="font-mono text-xs text-faint">f</kbd> to see another filter.
-      </p>
+    <div className="mt-4 max-w-xl rounded-[6px] border border-line bg-surface px-5 py-6">
+      <p className="text-[14px] text-text">Nothing under {FILTER_LABEL[filter]}.</p>
+      <p className="mt-1.5 text-[13px] leading-relaxed text-dim">{copy[filter]}</p>
     </div>
   );
 }

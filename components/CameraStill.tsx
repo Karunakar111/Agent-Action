@@ -114,7 +114,7 @@ function Box({
         width={w}
         height={h}
         fill="none"
-        stroke="var(--color-attention)"
+        stroke="var(--color-warn)"
         strokeWidth="2"
       />
       {/* Corner ticks: a tracker's mark, and they survive a busy background
@@ -129,11 +129,11 @@ function Box({
           key={i}
           d={`M${cx} ${cy + sy * 13} L${cx} ${cy} L${cx + sx * 13} ${cy}`}
           fill="none"
-          stroke="var(--color-attention)"
+          stroke="var(--color-warn)"
           strokeWidth="4"
         />
       ))}
-      <rect x={x} y={y - 19} width={tag} height="19" fill="var(--color-attention)" />
+      <rect x={x} y={y - 19} width={tag} height="19" fill="var(--color-warn)" />
       <text
         x={x + 7}
         y={y - 5.5}

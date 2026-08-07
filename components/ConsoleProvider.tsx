@@ -14,7 +14,7 @@ import type { OpenCorrection } from "./ActivityTrail";
 import { CorrectionOffer } from "./CorrectionOffer";
 import { DecisionStrip, UNDO_SECONDS } from "./DecisionStrip";
 import type { Strip } from "./DecisionStrip";
-import { TopBar } from "./TopBar";
+import { AppHeader, PrototypeFooter } from "./AppHeader";
 import { crossCheck } from "@/lib/console";
 import {
   DEMOTION_REASON,
@@ -476,7 +476,7 @@ export function ConsoleProvider({
 
   return (
     <Ctx.Provider value={value}>
-      {chrome && <TopBar />}
+      {chrome && <AppHeader />}
       {!chrome ? null : strip?.kind === "correctable" ? (
         <CorrectionOffer
           entry={strip.entry}
@@ -497,6 +497,7 @@ export function ConsoleProvider({
       {/* Everything below the chrome shares one bounded box; whatever is
           inside it does its own scrolling. */}
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      {chrome && <PrototypeFooter />}
     </Ctx.Provider>
   );
 }

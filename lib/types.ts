@@ -151,6 +151,8 @@ export interface TriageEvent {
   zone: string;
   recordedAt: string;
   plate: string;
+  /** The site rule the agent is applying. Shown so the operator can check it. */
+  policy?: string;
   frame: Frame;
   /** What the agent saw. Usually reliable — it is looking at the lane. */
   detection: { summary: string; band: ConfidenceBand; note: string };

@@ -1,71 +1,85 @@
 @import "tailwindcss";
 
 /*
-  One deliberate theme, no toggle (out of scope, CLAUDE.md). Dark, because
-  the camera still should be the brightest thing on the screen.
+  A restrained operational theme. One deliberate scheme, no toggle (out of
+  scope, CLAUDE.md). Dark, because the camera evidence should be the
+  brightest thing on the screen.
 
-  Colour is meaning. Approve and override are NOT green and red — that would
-  read as good and bad. They are agree and disagree: two cool hues of equal
-  weight, neither of which looks like an error.
+  Colour carries meaning and nothing else:
+
+    blue   — the recommended action, and focus
+    amber  — a contradiction, a warning, something needing review
+    red    — a consequence that cannot be taken back
+    grey   — everything else, including alternatives
+
+  Alternatives are deliberately neutral. Choosing a different action from
+  the agent is not an error and must not look like one.
 */
 @theme {
-  /*
-    Four surfaces, not one plus hairlines. Panels separate by sitting at a
-    different depth; a border is then a seam, not the only thing doing the
-    work. `sunken` is for the camera frame, which should read as a hole cut
-    into the card rather than a picture placed on it.
-  */
-  --color-bg: #0b0d10;
-  --color-sunken: #080a0d;
-  --color-surface: #14181f;
-  --color-raised: #1c212a;
-  --color-line: #2a313c;
-  --color-line-strong: #3d4655;
+  /* surfaces, lightest content on darkest ground */
+  --color-bg: #0f1115;
+  --color-surface: #161a20;
+  --color-raised: #1d232b;
+  --color-sunken: #0a0c0f;
+  --color-line: #2c3440;
+  --color-line-strong: #3d4757;
 
-  /* Body text sits closer to the foreground than it did. An ops console is
-     read for eight hours; editorial grey costs the operator every minute. */
-  --color-text: #edf0f5;
-  --color-dim: #aeb7c6;
-  --color-faint: #7d8797;
+  /* text — checked against --color-surface for WCAG AA */
+  --color-text: #f3f4f6;
+  --color-dim: #b6bec9;
+  --color-muted: #7f8996;
 
-  /* agree */
-  --color-agree: #5b93ff;
-  --color-agree-dim: #1d2e4d;
-  /* disagree — equal weight, not a warning */
-  --color-disagree: #b98cff;
-  --color-disagree-dim: #2e2447;
-  /*
-    Amber has exactly one job: the console contradicting the agent. It was
-    also marking the permit bar, the detection box and the rail's band
-    weight, which left the demotion — the one thing this piece is about —
-    competing with a bounding box for the same signal.
-  */
-  --color-attention: #e0a94a;
-  --color-attention-dim: #3a2c10;
+  /* the recommended action, and focus */
+  --color-primary: #4f7df3;
+  --color-primary-strong: #6f95f6;
+  --color-primary-dim: #16233f;
 
-  /*
-    A second, quieter accent for the second meaning: something is running out.
-    The permit window and the undo countdown are clocks, not contradictions.
-    Cool and desaturated so it never competes with amber for a glance.
-  */
-  --color-clock: #6fa9a4;
-  --color-clock-dim: #16302e;
+  /* a fact that contradicts the proposal, or a state needing review */
+  --color-warn: #d8a340;
+  --color-warn-strong: #e2b660;
+  --color-warn-dim: #2e2410;
+
+  /* only for consequences that cannot be undone or corrected */
+  --color-final: #d46161;
+  --color-final-strong: #e08585;
+  --color-final-dim: #33191a;
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* subtle radii — 4px for controls, 6px for panels */
+  --radius-ctl: 4px;
+  --radius-panel: 6px;
 }
 
 body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* Every interactive element is keyboard reachable with a visible ring. */
 :focus-visible {
-  outline: 2px solid var(--color-agree);
+  outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: 3px;
+}
+
+/* Panels own their scrolling; keep the scrollbars quiet. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--color-line-strong);
+  border-radius: 6px;
+  border: 3px solid transparent;
+  background-clip: content-box;
 }
 
 @media (prefers-reduced-motion: reduce) {

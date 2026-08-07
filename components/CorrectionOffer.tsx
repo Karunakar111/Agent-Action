@@ -1,17 +1,17 @@
 "use client";
 
+import { Chip } from "./StatusChip";
 import type { TrailEntry } from "@/lib/types";
 
 /**
- * The acted-on state for a CORRECTABLE decision.
+ * The state after a correctable decision.
  *
- * Deliberately not the same shape as the reversible strip. That one is a
- * timer: one line, ticking digits, an Undo that erases. This one is a small
- * proposal — a stated consequence, then a bordered action with its own cost
- * underneath, in the same idiom as the alternatives on a proposal card.
+ * It already happened in the world, so there is no countdown and nothing to
+ * take back. What is offered is a second action with its own cost — never
+ * labelled Undo, because it does not erase the first one.
  *
- * They must not be recognisable as the same component, because they are not
- * the same offer. One takes something back. This one does a second thing.
+ * Neutral styling on purpose. Correcting yourself is a normal operational
+ * move, not an error state.
  */
 export function CorrectionOffer({
   entry,
@@ -29,46 +29,36 @@ export function CorrectionOffer({
   onDismiss: () => void;
 }) {
   return (
-    // Tinted, where the reversible strip is not. `disagree` because a
-    // correction is the operator acting against their own last decision —
-    // the same meaning the override buttons carry, not a warning colour.
-    <div className="shrink-0 border-b border-disagree/40 bg-disagree-dim">
-      <div className="mx-auto w-full max-w-[88rem] px-8 py-1.5">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <span className="font-mono text-xs text-faint">{where}</span>
-          <span className="text-[11px] uppercase tracking-[0.18em] text-disagree">
-            Already happened
-          </span>
-          <p aria-live="polite" className="flex-1 text-sm text-text">
-            {entry.outcome}
+    <div className="shrink-0 border-b border-line bg-raised">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-2.5">
+        <span className="mt-0.5 font-mono text-[12px] text-muted">{where}</span>
+
+        <div className="min-w-[16rem] flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Chip>Already happened</Chip>
+            <p aria-live="polite" className="text-[13px] text-text">
+              {entry.outcome}
+            </p>
+          </div>
+          <p className="mt-1 text-[12px] leading-relaxed text-muted">
+            A follow-up action, not an undo — the original still stands. {correctionCost}
           </p>
-          <button
-            type="button"
-            onClick={onDismiss}
-            className="text-xs text-faint underline decoration-line-strong underline-offset-4 hover:text-text"
-          >
-            Dismiss
-          </button>
         </div>
 
-        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <button
-            type="button"
-            onClick={onCorrect}
-            className="border border-disagree/70 bg-surface px-4 py-1 text-sm text-text hover:border-disagree"
-          >
-            {correctingAction} <kbd className="ml-1 font-mono text-xs text-dim">r</kbd>
-          </button>
-          {/*
-            Says plainly that it does not erase anything. The trail keeps both
-            entries, and the operator should know that before they press it —
-            same rule as stating reversibility before a commit.
-          */}
-          <p className="flex-1 text-xs leading-relaxed text-dim">
-            A new action with its own entry — it does not undo the above.{" "}
-            <span className="text-faint">{correctionCost}</span>
-          </p>
-        </div>
+        <button
+          type="button"
+          onClick={onCorrect}
+          className="rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
+        >
+          {correctingAction} <kbd className="ml-1 font-mono text-[11px] text-muted">r</kbd>
+        </button>
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="rounded-[4px] px-2 py-1.5 text-[12px] text-muted hover:text-text"
+        >
+          Dismiss
+        </button>
       </div>
     </div>
   );
