@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useConsole } from "./ConsoleProvider";
 import { StepMark } from "./Guide";
 import { CameraStill } from "./CameraStill";
@@ -19,23 +19,57 @@ import type { TrailEntry, TriageEvent } from "@/lib/types";
 export function QueueRail() {
   const { rail, browsing, openAt, waiting, entries } = useConsole();
 
+  const [view, setView] = useState<"open" | "done">("open");
+  const open = rail.filter((r) => !r.done);
+  const done = rail.filter((r) => r.done);
+  const shown = view === "open" ? open : done;
+
   return (
     <nav
-      aria-label="Review queue"
+      aria-label="Inbox"
       className="flex min-h-0 flex-1 flex-col border-r border-line bg-surface"
     >
-      <div className="flex shrink-0 items-baseline justify-between border-b border-line px-3 py-2.5">
-        <h2 className="flex items-center gap-2 text-[13px] font-semibold text-text">
+      <div className="shrink-0 border-b border-line px-3 pt-3">
+        <h2 className="flex items-center gap-2 px-1 text-[13px] font-semibold text-text">
           <StepMark n={1} />
-          Review queue
+          Needs your decision
+          <span className="ml-auto text-[12px] font-normal text-muted">
+            {Math.max(waiting, 0)} waiting
+          </span>
         </h2>
-        <p className="text-[12px] text-muted">
-          <span className="text-dim">{Math.max(waiting, 0)}</span> waiting
-        </p>
+        <div role="tablist" aria-label="Inbox view" className="mt-2.5 flex gap-4 px-1">
+          {(
+            [
+              ["open", "Needs review", open.length],
+              ["done", "Done", done.length],
+            ] as const
+          ).map(([id, label, n]) => (
+            <button
+              key={id}
+              role="tab"
+              type="button"
+              aria-selected={view === id}
+              onClick={() => setView(id)}
+              className={`-mb-px flex items-center gap-1.5 border-b-2 pb-2 text-[13px] ${
+                view === id
+                  ? "border-text font-medium text-text"
+                  : "border-transparent text-muted hover:text-text"
+              }`}
+            >
+              {label}
+              <span className="rounded-full bg-raised px-1.5 text-[11px] text-dim">{n}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <ul className="min-h-0 flex-1 overflow-y-auto">
-        {rail.map(({ event, done, current }) => (
+        {shown.length === 0 && (
+          <li className="px-4 py-8 text-center text-[13px] text-muted">
+            {view === "open" ? "Nothing waiting. The agent is handling the rest." : "Nothing decided yet this shift."}
+          </li>
+        )}
+        {shown.map(({ event, done, current }) => (
           <Row
             key={event.id}
             event={event}

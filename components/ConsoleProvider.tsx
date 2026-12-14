@@ -15,7 +15,7 @@ import type { OpenCorrection } from "./ActivityTrail";
 import { CorrectionOffer } from "./CorrectionOffer";
 import { DecisionStrip, UNDO_SECONDS } from "./DecisionStrip";
 import type { Strip } from "./DecisionStrip";
-import { AppHeader, PrototypeFooter } from "./AppHeader";
+import { Sidebar, Topbar } from "./AppHeader";
 import { GuideBar } from "./Guide";
 import { crossCheck } from "@/lib/console";
 import {
@@ -522,31 +522,37 @@ export function ConsoleProvider({
   // The project pages are not the console: no status bar, no decision band.
   const chrome = pathname !== "/" && pathname !== "/case-study";
 
+  if (!chrome) return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+
   return (
     <Ctx.Provider value={value}>
-      {chrome && <AppHeader />}
-      {chrome && pathname === "/console" && <GuideBar />}
-      {!chrome ? null : strip?.kind === "correctable" ? (
-        <CorrectionOffer
-          entry={strip.entry}
-          where={strip.where}
-          correctingAction={strip.correctingAction}
-          correctionCost={strip.correctionCost}
-          onCorrect={() => correct(strip.entry.id)}
-          onDismiss={() => setStrip(null)}
-        />
-      ) : strip ? (
-        <DecisionStrip
-          strip={strip}
-          onUndo={undo}
-          onCommit={resolveStrip}
-          onDismiss={() => setStrip(null)}
-        />
-      ) : null}
-      {/* Everything below the chrome shares one bounded box; whatever is
-          inside it does its own scrolling. */}
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-      {chrome && <PrototypeFooter />}
+      <div className="flex min-h-0 flex-1">
+        <Sidebar />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <Topbar />
+          {pathname === "/console" && <GuideBar />}
+          {strip?.kind === "correctable" ? (
+            <CorrectionOffer
+              entry={strip.entry}
+              where={strip.where}
+              correctingAction={strip.correctingAction}
+              correctionCost={strip.correctionCost}
+              onCorrect={() => correct(strip.entry.id)}
+              onDismiss={() => setStrip(null)}
+            />
+          ) : strip ? (
+            <DecisionStrip
+              strip={strip}
+              onUndo={undo}
+              onCommit={resolveStrip}
+              onDismiss={() => setStrip(null)}
+            />
+          ) : null}
+          {/* Everything below the chrome shares one bounded box; whatever is
+              inside it does its own scrolling. */}
+          <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+        </div>
+      </div>
     </Ctx.Provider>
   );
 }

@@ -80,18 +80,22 @@ export function DecisionPanel({
       {/* Names the job before the options, so the column reads as one
           choice to make rather than five buttons of equal weight. */}
       <div className="border-b border-line px-5 py-5">
-        <h2 className="flex items-center gap-2 text-[18px] leading-none font-semibold tracking-[-0.01em] text-text">
+        <div className="flex items-center gap-2">
           <StepMark n={3} />
-          Your decision
-        </h2>
+          <h2 className="text-[16px] leading-none font-semibold tracking-[-0.01em] text-text">
+            Action requested
+          </h2>
+          <span className="ml-auto rounded-full bg-raised px-2 py-0.5 text-[11.5px] text-dim">
+            Waiting for you
+          </span>
+        </div>
         <p className="mt-2 text-[12.5px] leading-relaxed text-dim">
-          Nothing happens until you choose. Each option says up front whether it can be
-          undone.
+          The agent paused before acting. Nothing happens until you choose.
         </p>
       </div>
 
       <div className="border-b border-line px-5 py-5">
-        <h2 className="label-caps">The agent suggests</h2>
+        <h2 className="label-caps">Approve the agent</h2>
         <p className="mt-2.5 text-[18px] leading-snug font-medium text-text">
           {event.proposal.label}
         </p>
@@ -145,7 +149,7 @@ export function DecisionPanel({
       </div>
 
       <div className="border-b border-line px-5 py-5">
-        <h2 className="label-caps">Or do this instead</h2>
+        <h2 className="label-caps">Or edit: do this instead</h2>
         <ul className="mt-3 space-y-2">
           {event.alternatives.map((alt) => (
             <li key={alt.id}>

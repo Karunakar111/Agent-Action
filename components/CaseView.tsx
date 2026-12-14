@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { CameraSchematic } from "./CameraSchematic";
 import { CameraStill } from "./CameraStill";
 import { DecisionPanel } from "./DecisionPanel";
+import { useConsole } from "./ConsoleProvider";
 import { StepMark } from "./Guide";
 import { BandChip, DemotedChip } from "./StatusChip";
 import { formatClock, formatDay } from "@/lib/events";
 import { waitingFor } from "@/lib/site";
+import { investigationOf, timelineOf, type StepResult } from "@/lib/investigation";
 import { sentenceOf } from "@/lib/trail";
 import {
   bandsDisagree,
@@ -17,8 +19,11 @@ import {
   type CrossCheck,
   type Decision,
   type RejectReason,
+  type TrailEntry,
   type TriageEvent,
 } from "@/lib/types";
+
+type Tab = "overview" | "investigation" | "timeline" | "activity";
 
 const BAND_COPY: Record<ConfidenceBand, string> = {
   clear: "Clear",
@@ -57,6 +62,7 @@ export function CaseView({
   const [reasoningOpen, setReasoningOpen] = useState(check.actionBand === "check");
   const [rejectOpen, setRejectOpen] = useState(openReject);
   const [retrying, setRetrying] = useState(false);
+  const [tab, setTab] = useState<Tab>("overview");
 
   const gated = requiresGate(check, event.proposal);
   const blocked = reasoningFailed;
@@ -136,82 +142,42 @@ export function CaseView({
         aria-label="Event evidence"
         className="flex min-h-0 flex-col bg-bg xl:border-r xl:border-line"
       >
-        <CaseHeader event={event} check={check} />
-
+        <CaseHeader event={event} check={check} tab={tab} onTab={setTab} />
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[700px] space-y-4 px-6 py-6">
-            <CameraHero event={event} />
+          <div
+            id={`case-tab-${tab}`}
+            role="tabpanel"
+            aria-labelledby={`tab-${tab}`}
+            className="mx-auto max-w-[760px] space-y-4 px-6 py-6"
+          >
+            {tab === "overview" && (
+              <>
+                <CameraHero event={event} />
 
-            {/* The moment the piece is about: the agent is wrong, and why. */}
-            {check.demoted && check.conflict && (
-              <ConflictPanel
-                check={check}
-                open={recordOpen}
-                onOpen={() => setRecordOpen(true)}
-              />
+                {/* The moment the piece is about: the agent is wrong, and why. */}
+                {check.demoted && check.conflict && (
+                  <ConflictPanel
+                    check={check}
+                    open={recordOpen}
+                    onOpen={() => setRecordOpen(true)}
+                  />
+                )}
+
+                <Reasoning
+                  lines={event.reasoning}
+                  lead={check.actionBand === "check" ? 99 : check.actionBand === "review" ? 3 : 1}
+                  failed={blocked}
+                  retrying={retrying}
+                  open={reasoningOpen}
+                  onToggle={() => setReasoningOpen((v) => !v)}
+                  onRetry={retryReasoning}
+                />
+              </>
             )}
 
-            <Reasoning
-              lines={event.reasoning}
-              lead={check.actionBand === "check" ? 99 : check.actionBand === "review" ? 3 : 1}
-              failed={blocked}
-              retrying={retrying}
-              open={reasoningOpen}
-              onToggle={() => setReasoningOpen((v) => !v)}
-              onRetry={retryReasoning}
-            />
-
-            {/* Everything else a careful operator might want, one click away
-                so the first screen carries only the decision. */}
-            <details className="group rounded-xl border border-line bg-surface">
-              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3.5 text-[14px] font-medium text-text">
-                More details
-                <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-180">
-                  ⌄
-                </span>
-              </summary>
-              <div className="space-y-5 border-t border-line px-5 py-4">
-                <dl className="space-y-2">
-                  <Row label="Detection">
-                    <span className="text-text">{BAND_COPY[event.detection.band]}</span>
-                    <span className="ml-2 text-dim">{event.detection.note}</span>
-                  </Row>
-                  {/* Both values stay: detection and action confidence are
-                      separate and are shown when they disagree (agent-ui.md). */}
-                  {bandsDisagree(event, check) && (
-                    <Row label="Proposed action">
-                      <span className="text-text">{BAND_COPY[check.actionBand]}</span>
-                      {check.demoted && (
-                        <span className="ml-2 text-dim">
-                          Lowered by the console after it found a conflicting record.
-                        </span>
-                      )}
-                    </Row>
-                  )}
-                  {event.policy && (
-                    <Row label="Site rule">
-                      <span className="font-mono text-[12px] text-dim">{event.policy}</span>
-                    </Row>
-                  )}
-                </dl>
-
-                {check.repeats.length > 0 && (
-                  <div>
-                    <h3 className="label-caps">Earlier decisions on this vehicle</h3>
-                    <ul className="mt-2 space-y-2">
-                      {check.repeats.map((entry) => (
-                        <li key={entry.id} className="text-[13px] leading-relaxed text-dim">
-                          <span className="font-mono text-[11px] text-muted">
-                            {formatDay(entry.at)}
-                          </span>{" "}
-                          · {sentenceOf(entry)}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            </details>
+            {tab === "investigation" && <InvestigationTab event={event} check={check} />}
+            {tab === "timeline" && <TimelineTab event={event} check={check} />}
+            {tab === "activity" && <ActivityTab event={event} check={check} />}
           </div>
         </div>
       </section>
@@ -232,24 +198,247 @@ export function CaseView({
   );
 }
 
-/** Who, what, where and when: the facts that identify the case. */
-function CaseHeader({ event, check }: { event: TriageEvent; check: CrossCheck }) {
+/**
+ * Who, what and the agent's verdict, then the tabs. The verdict line comes
+ * first because it is the one-line summary every AI investigation tool
+ * leads with; the evidence for and against it sits in the tabs below.
+ */
+function CaseHeader({
+  event,
+  check,
+  tab,
+  onTab,
+}: {
+  event: TriageEvent;
+  check: CrossCheck;
+  tab: Tab;
+  onTab: (t: Tab) => void;
+}) {
+  const { entries } = useConsole();
+  const steps = investigationOf(event, check).length;
+  const activity = activityFor(event, entries).length;
+  const tabs: { id: Tab; label: string; count?: number }[] = [
+    { id: "overview", label: "Overview" },
+    { id: "investigation", label: "Investigation", count: steps },
+    { id: "timeline", label: "Timeline" },
+    { id: "activity", label: "Activity", count: activity },
+  ];
+
   return (
-    <header className="shrink-0 border-b border-line bg-surface px-6 py-4">
+    <header className="shrink-0 border-b border-line bg-surface px-6 pt-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <StepMark n={2} />
-        <h1 className="text-[22px] leading-none font-semibold tracking-[-0.015em] text-text">
+        <h2 className="text-[20px] leading-none font-semibold tracking-[-0.015em] text-text">
           {event.plate === "—" ? event.zone : event.plate}
-        </h1>
+        </h2>
         {check.demoted ? <DemotedChip /> : <BandChip band={check.actionBand} />}
+        <p className="ml-auto text-[12.5px] text-muted">
+          {event.camera} · {event.zone} · <span className="font-mono">{formatClock(event.recordedAt)}</span>{" "}
+          · waiting <span className="font-mono">{waitingFor(event.recordedAt)}</span>
+        </p>
       </div>
-      <p className="mt-2 text-[13px] text-muted">
-        {event.camera} · {event.zone} · detected{" "}
-        <span className="font-mono">{formatClock(event.recordedAt)}</span> · waiting{" "}
-        <span className="font-mono">{waitingFor(event.recordedAt)}</span>
-      </p>
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-raised px-3 py-2 text-[13px]">
+        <span aria-hidden="true" className="text-muted">
+          <SparkIcon />
+        </span>
+        <span className="text-dim">Agent recommends</span>
+        <span className="font-medium text-text">{event.proposal.label}</span>
+        {check.demoted && (
+          <span className="ml-auto flex items-center gap-1.5 text-warn-strong">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-warn" />
+            The console found a conflicting record
+          </span>
+        )}
+      </div>
+
+      <div role="tablist" aria-label="Event details" className="mt-3 flex gap-5">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            id={`tab-${t.id}`}
+            role="tab"
+            type="button"
+            aria-selected={tab === t.id}
+            aria-controls={`case-tab-${t.id}`}
+            onClick={() => onTab(t.id)}
+            className={`-mb-px flex items-center gap-1.5 border-b-2 pb-2.5 text-[13.5px] ${
+              tab === t.id
+                ? "border-text font-medium text-text"
+                : "border-transparent text-muted hover:text-text"
+            }`}
+          >
+            {t.label}
+            {!!t.count && (
+              <span className="rounded-full bg-raised px-1.5 py-px text-[11px] text-dim">
+                {t.count}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
     </header>
   );
+}
+
+function SparkIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.4">
+      <path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l1.8 1.8M10.2 10.2 12 12M12 4l-1.8 1.8M5.8 10.2 4 12" />
+    </svg>
+  );
+}
+
+/** What the agent checked, step by step, including what it could not. */
+function InvestigationTab({ event, check }: { event: TriageEvent; check: CrossCheck }) {
+  const steps = investigationOf(event, check);
+  const ICON: Record<StepResult, { mark: string; cls: string; label: string }> = {
+    pass: { mark: "✓", cls: "bg-raised text-dim", label: "Checked" },
+    fail: { mark: "!", cls: "bg-raised text-text", label: "Failed" },
+    blocked: { mark: "?", cls: "bg-warn-dim text-warn-strong ring-1 ring-warn/50", label: "Could not check" },
+    console: { mark: "!", cls: "bg-warn text-white", label: "Console" },
+  };
+
+  return (
+    <>
+      <section className="rounded-xl border border-line bg-surface">
+        <div className="border-b border-line px-5 py-3.5">
+          <h3 className="text-[14px] font-semibold text-text">What the agent checked</h3>
+          <p className="mt-0.5 text-[12.5px] text-muted">
+            Every question the agent asked before proposing, and where the answer came from.
+          </p>
+        </div>
+        <ol>
+          {steps.map((step, i) => {
+            const ic = ICON[step.result];
+            return (
+              <li
+                key={i}
+                className={`flex gap-3.5 border-b border-line/70 px-5 py-3.5 last:border-b-0 ${
+                  step.result === "console" ? "bg-warn-dim/60" : ""
+                }`}
+              >
+                <span
+                  aria-label={ic.label}
+                  className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${ic.cls}`}
+                >
+                  {ic.mark}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-medium text-text">{step.question}</p>
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-dim">{step.answer}</p>
+                  <p
+                    className={`mt-1 text-[11.5px] ${
+                      step.result === "blocked" ? "font-medium text-warn-strong" : "text-muted"
+                    }`}
+                  >
+                    Source: {step.source}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <section className="rounded-xl border border-line bg-surface px-5 py-4">
+        <h3 className="label-caps">Confidence</h3>
+        <dl className="mt-2.5 space-y-2">
+          <Row label="Detection">
+            <span className="text-text">{BAND_COPY[event.detection.band]}</span>
+            <span className="ml-2 text-dim">{event.detection.note}</span>
+          </Row>
+          {/* Both values stay: detection and action confidence are separate
+              and are shown when they disagree (agent-ui.md). */}
+          {bandsDisagree(event, check) && (
+            <Row label="Proposed action">
+              <span className="text-text">{BAND_COPY[check.actionBand]}</span>
+              {check.demoted && (
+                <span className="ml-2 text-dim">
+                  Lowered by the console after it found a conflicting record.
+                </span>
+              )}
+            </Row>
+          )}
+          {event.policy && (
+            <Row label="Site rule">
+              <span className="font-mono text-[12px] text-dim">{event.policy}</span>
+            </Row>
+          )}
+        </dl>
+      </section>
+    </>
+  );
+}
+
+function TimelineTab({ event, check }: { event: TriageEvent; check: CrossCheck }) {
+  const items = timelineOf(event, check);
+  return (
+    <section className="rounded-xl border border-line bg-surface px-5 py-4">
+      <h3 className="text-[14px] font-semibold text-text">Timeline</h3>
+      <ol className="mt-4">
+        {items.map((item, i) => (
+          <li key={i} className="relative flex gap-4 pb-5 last:pb-0">
+            {i < items.length - 1 && (
+              <span aria-hidden="true" className="absolute top-3 bottom-0 left-[59px] w-px bg-line" />
+            )}
+            <span className="w-11 shrink-0 pt-px text-right font-mono text-[12px] text-muted">
+              {formatClock(item.at)}
+            </span>
+            <span
+              aria-hidden="true"
+              className={`relative z-10 mt-1 h-2.5 w-2.5 shrink-0 rounded-full ring-4 ring-surface ${
+                item.emphasis ? "bg-warn" : item.who === "Operator" ? "bg-text" : "bg-line-strong"
+              }`}
+            />
+            <div className="min-w-0">
+              <p className="text-[12px] font-medium text-muted">{item.who}</p>
+              <p className={`text-[13.5px] ${item.emphasis ? "font-medium text-warn-strong" : "text-text"}`}>
+                {item.text}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function ActivityTab({ event, check }: { event: TriageEvent; check: CrossCheck }) {
+  const { entries } = useConsole();
+  const list = activityFor(event, entries);
+  return (
+    <section className="rounded-xl border border-line bg-surface">
+      <div className="border-b border-line px-5 py-3.5">
+        <h3 className="text-[14px] font-semibold text-text">Decisions on this vehicle</h3>
+        <p className="mt-0.5 text-[12.5px] text-muted">
+          Every decision anyone made about {event.plate === "—" ? event.zone : event.plate}.
+        </p>
+      </div>
+      {list.length === 0 ? (
+        <p className="px-5 py-6 text-[13px] text-muted">No decisions yet.</p>
+      ) : (
+        <ul>
+          {list.map((entry) => (
+            <li key={entry.id} className="flex gap-3 border-b border-line/70 px-5 py-3 last:border-b-0">
+              <span className="w-20 shrink-0 font-mono text-[11.5px] text-muted">
+                {formatDay(entry.at)}
+              </span>
+              <span className={`text-[13px] leading-relaxed ${entry.id === check.conflict?.id ? "text-text" : "text-dim"}`}>
+                {sentenceOf(entry)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function activityFor(event: TriageEvent, entries: TrailEntry[]): TrailEntry[] {
+  return entries
+    .filter((e) => e.eventId === event.id || (event.plate !== "—" && e.plate === event.plate))
+    .sort((a, b) => b.at.localeCompare(a.at));
 }
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {

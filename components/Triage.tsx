@@ -51,7 +51,7 @@ export function Triage({
   }, [held, next]);
 
   return (
-    <div className="grid min-h-0 flex-1 lg:grid-cols-[288px_minmax(0,1fr)]">
+    <div className="grid min-h-0 flex-1 lg:grid-cols-[300px_minmax(0,1fr)]">
       {/* Queue: a pane on mobile, a permanent column from lg up. */}
       <div
         className={`min-h-0 lg:flex lg:flex-col ${
