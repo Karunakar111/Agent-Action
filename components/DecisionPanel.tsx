@@ -1,5 +1,6 @@
 "use client";
 
+import { StepMark } from "./Guide";
 import { Chip } from "./StatusChip";
 import type { Action, Decision, RejectReason, Reversibility, TriageEvent } from "@/lib/types";
 
@@ -10,10 +11,22 @@ import type { Action, Decision, RejectReason, Reversibility, TriageEvent } from 
  * be walked back. Reversible and correctable are neutral, because taking a
  * different action from the agent is not an error.
  */
-const RISK: Record<Reversibility, { label: string; chip: string }> = {
-  reversible: { label: "Reversible", chip: "border-line-strong text-dim" },
-  correctable: { label: "Correctable", chip: "border-line-strong text-dim" },
-  final: { label: "Final action", chip: "border-final/60 bg-final-dim text-final-strong" },
+const RISK: Record<Reversibility, { label: string; meaning: string; chip: string }> = {
+  reversible: {
+    label: "Reversible",
+    meaning: "Can be undone for a few seconds, with no trace outside this console.",
+    chip: "border-line-strong text-dim",
+  },
+  correctable: {
+    label: "Correctable",
+    meaning: "Happens right away, but a follow-up action can fix it.",
+    chip: "border-line-strong text-dim",
+  },
+  final: {
+    label: "Final action",
+    meaning: "Cannot be undone or corrected.",
+    chip: "border-final/60 bg-final-dim text-final-strong",
+  },
 };
 
 function costSentence(of: Pick<Action, "reversibility" | "correctingAction">) {
@@ -64,6 +77,19 @@ export function DecisionPanel({
       aria-label="Decision"
       className="flex min-h-0 flex-col overflow-y-auto border-t border-line bg-surface xl:border-t-0"
     >
+      {/* Names the job before the options, so the column reads as one
+          choice to make rather than five buttons of equal weight. */}
+      <div className="border-b border-line bg-raised/40 px-4 py-3">
+        <h2 className="flex items-center gap-2 text-[15px] font-medium text-text">
+          <StepMark n={3} />
+          Your decision
+        </h2>
+        <p className="mt-1 text-[12px] leading-relaxed text-dim">
+          Approve the agent, pick an alternative, or take no action. Each option says
+          whether it can be undone before you commit.
+        </p>
+      </div>
+
       <div className="border-b border-line px-4 py-3.5">
         <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
           Agent recommendation
@@ -71,7 +97,7 @@ export function DecisionPanel({
         <p className="mt-2 text-[16px] leading-snug text-text">{event.proposal.label}</p>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <Chip className={risk.chip}>{risk.label}</Chip>
+          <Chip className={risk.chip} title={risk.meaning}>{risk.label}</Chip>
         </div>
         <p className="mt-2 text-[13px] leading-relaxed text-dim">
           {event.proposal.consequence} {costSentence(event.proposal)}
@@ -129,7 +155,10 @@ export function DecisionPanel({
                   <kbd className="font-mono text-[11px] text-muted">{alt.key}</kbd>
                 </span>
                 <span className="mt-1.5 flex flex-wrap items-center gap-2">
-                  <Chip className={RISK[alt.reversibility].chip}>
+                  <Chip
+                    className={RISK[alt.reversibility].chip}
+                    title={RISK[alt.reversibility].meaning}
+                  >
                     {RISK[alt.reversibility].label}
                   </Chip>
                 </span>
@@ -171,7 +200,10 @@ export function DecisionPanel({
                   {/* Rejecting is a decision, so it states its class before
                       the commit too — silencing a camera is not free. */}
                   <span className="mt-1.5 flex flex-wrap items-center gap-2">
-                    <Chip className={RISK[reason.reversibility].chip}>
+                    <Chip
+                      className={RISK[reason.reversibility].chip}
+                      title={RISK[reason.reversibility].meaning}
+                    >
                       {RISK[reason.reversibility].label}
                     </Chip>
                   </span>

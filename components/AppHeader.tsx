@@ -41,7 +41,9 @@ export function AppHeader() {
         </Stat>
       </dl>
 
-      <nav aria-label="Sections" className="ml-auto flex items-center gap-1">
+      {/* From lg up the sidebar carries navigation; this is the small-screen
+          fallback. */}
+      <nav aria-label="Sections" className="ml-auto flex items-center gap-1 lg:hidden">
         <Tab href="/console" current={path === "/console"}>
           Review queue
         </Tab>
@@ -52,7 +54,7 @@ export function AppHeader() {
           href="/"
           className="ml-2 rounded-[4px] px-2.5 py-1.5 text-[13px] text-muted hover:text-text"
         >
-          Exit prototype
+          Project overview
         </Link>
       </nav>
     </header>
@@ -100,17 +102,18 @@ export function PrototypeFooter() {
   return (
     <footer className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-4 py-1.5 text-[11px] text-muted">
       <span>Prototype · fixture data, no live cameras</span>
+      {/* The sidebar carries these from lg up. */}
       <Link
         href="/states"
-        className="underline decoration-line-strong underline-offset-2 hover:text-dim"
+        className="underline decoration-line-strong underline-offset-2 hover:text-dim lg:hidden"
       >
-        Prototype state map
+        All screen states
       </Link>
       <Link
         href="/"
-        className="underline decoration-line-strong underline-offset-2 hover:text-dim"
+        className="underline decoration-line-strong underline-offset-2 hover:text-dim lg:hidden"
       >
-        About this project
+        Project overview
       </Link>
     </footer>
   );

@@ -9,12 +9,15 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { OpenCorrection } from "./ActivityTrail";
 import { CorrectionOffer } from "./CorrectionOffer";
 import { DecisionStrip, UNDO_SECONDS } from "./DecisionStrip";
 import type { Strip } from "./DecisionStrip";
 import { AppHeader, PrototypeFooter } from "./AppHeader";
+import { GuideBar } from "./Guide";
+import { SideNav } from "./SideNav";
 import { crossCheck } from "@/lib/console";
 import {
   DEMOTION_REASON,
@@ -71,6 +74,26 @@ interface Console {
   next: () => void;
   /** Drops the console straight into a named state. See /states. */
   applyState: (name?: string) => void;
+  /** The first-visit orientation strip. See Guide.tsx. */
+  guideOpen: boolean;
+  openGuide: () => void;
+  closeGuide: () => void;
+}
+
+/** Remembers that this browser has dismissed the guide. */
+const GUIDE_SEEN_KEY = "agent-action:guide-seen";
+
+function readGuideSeen(): boolean {
+  try {
+    return window.localStorage.getItem(GUIDE_SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Storage is only read, never watched: the choice in this tab drives it. */
+function noSubscription() {
+  return () => {};
 }
 
 const Ctx = createContext<Console | null>(null);
@@ -108,6 +131,23 @@ export function ConsoleProvider({
   const [openCorrections, setOpenCorrections] = useState<Map<string, OpenCorrection>>(
     new Map(),
   );
+
+  /**
+   * Closed on the server and on first paint, then opened after mount if this
+   * browser has never dismissed it. Storage can be missing or throw (private
+   * windows, embedded previews), in which case the guide simply shows.
+   */
+  const seen = useSyncExternalStore(noSubscription, readGuideSeen, () => true);
+  // Once the operator opens or closes it, their choice wins for the session.
+  const [guideChoice, setGuideChoice] = useState<boolean | null>(null);
+  const guideOpen = guideChoice ?? !seen;
+  const openGuide = useCallback(() => setGuideChoice(true), []);
+  const closeGuide = useCallback(() => {
+    setGuideChoice(false);
+    try {
+      window.localStorage.setItem(GUIDE_SEEN_KEY, "1");
+    } catch {}
+  }, []);
 
   const event = held?.event ?? byId.get(queue[cursor] ?? "");
 
@@ -415,6 +455,12 @@ export function ConsoleProvider({
         correct(strip.entry.id);
         return;
       }
+      if (e.key === "?") {
+        e.preventDefault();
+        if (guideOpen) closeGuide();
+        else openGuide();
+        return;
+      }
       if (key === "t") {
         e.preventDefault();
         router.push(pathname === "/trail" ? "/console" : "/trail");
@@ -428,7 +474,7 @@ export function ConsoleProvider({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [correct, moveBrowse, pathname, router, strip, undo]);
+  }, [closeGuide, correct, guideOpen, moveBrowse, openGuide, pathname, router, strip, undo]);
 
   /**
    * Enter is already the commit key for a gated approve, and the card's
@@ -469,6 +515,9 @@ export function ConsoleProvider({
     correct,
     next,
     applyState,
+    guideOpen,
+    openGuide,
+    closeGuide,
   };
 
   // The intro at / is not the console: no status bar, no decision band.
@@ -477,6 +526,7 @@ export function ConsoleProvider({
   return (
     <Ctx.Provider value={value}>
       {chrome && <AppHeader />}
+      {chrome && pathname === "/console" && <GuideBar />}
       {!chrome ? null : strip?.kind === "correctable" ? (
         <CorrectionOffer
           entry={strip.entry}
@@ -496,7 +546,16 @@ export function ConsoleProvider({
       ) : null}
       {/* Everything below the chrome shares one bounded box; whatever is
           inside it does its own scrolling. */}
-      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      {/* A persistent sidebar, so the sections of the product are always
+          visible and one click away. Not on the project page at /. */}
+      {chrome ? (
+        <div className="flex min-h-0 flex-1">
+          <SideNav />
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      )}
       {chrome && <PrototypeFooter />}
     </Ctx.Provider>
   );

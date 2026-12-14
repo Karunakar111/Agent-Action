@@ -55,31 +55,47 @@ export default function Page() {
         <p className="mt-2 text-[18px] leading-snug text-dim">
           Human oversight for autonomous operations
         </p>
-        <p className="mt-5 text-[16px] leading-relaxed text-dim">
+        <p className="mt-5 text-[20px] leading-snug text-text">
+          An AI agent wants to tow a trailer that is allowed to be there. You are the
+          operator. Can you catch it?
+        </p>
+        <p className="mt-3 text-[16px] leading-relaxed text-dim">
           An AI agent monitors camera events and recommends what to do. The operator
           reviews the evidence, understands the consequences and makes the final decision.
         </p>
 
-        <p className="mt-5 rounded-[6px] border border-line bg-surface px-4 py-3 text-[13px] leading-relaxed text-muted">
-          Self-initiated fictional concept. Designed and developed end-to-end using Claude
-          Code. The depot, cameras, permits and decisions are fixtures — there is no live
-          camera feed, no database and no real operation behind it.
-        </p>
-
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <Link
-            href="/console"
-            className="rounded-[4px] bg-primary px-4 py-2.5 text-[14px] font-medium text-white hover:bg-primary-strong"
-          >
-            Launch the prototype
-          </Link>
-          <Link
-            href="/states"
-            className="rounded-[4px] border border-line-strong bg-raised px-4 py-2.5 text-[14px] text-text hover:border-primary"
-          >
-            Explore the decision model
-          </Link>
+        {/* One primary action. Everything else on this page is reading. */}
+        <div className="mt-7 rounded-[6px] border border-line-strong bg-surface p-5">
+          <ol className="grid gap-3 text-[14px] leading-snug text-dim sm:grid-cols-3">
+            <Step n="1">Pick an event from the review queue.</Step>
+            <Step n="2">Check the camera and the record the agent cannot see.</Step>
+            <Step n="3">Approve, pick an alternative, or take no action.</Step>
+          </ol>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Link
+              href="/console"
+              className="rounded-[4px] bg-primary px-5 py-3 text-[15px] font-medium text-white hover:bg-primary-strong"
+            >
+              Try the console
+            </Link>
+            <p className="text-[13px] text-muted">Takes about 2 minutes. No sign-up.</p>
+          </div>
+          <p className="mt-4 border-t border-line pt-3 text-[13px] text-muted">
+            Prefer to jump around?{" "}
+            <Link
+              href="/states"
+              className="text-dim underline decoration-line-strong underline-offset-4 hover:text-text"
+            >
+              Open any screen state directly
+            </Link>
+          </p>
         </div>
+
+        <p className="mt-5 text-[13px] leading-relaxed text-muted">
+          Self-initiated fictional concept, designed and built end to end with Claude Code.
+          The depot, cameras, permits and decisions are fixtures. There is no live camera
+          feed, no database and no real operation behind it.
+        </p>
 
         <Section title="The problem">
           <p>
@@ -194,9 +210,9 @@ export default function Page() {
           </p>
           <Link
             href="/console"
-            className="text-dim underline decoration-line-strong underline-offset-4 hover:text-text"
+            className="rounded-[4px] bg-primary px-4 py-2 text-[14px] font-medium text-white hover:bg-primary-strong"
           >
-            Launch the prototype
+            Try the console
           </Link>
         </footer>
       </div>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CameraStill } from "./CameraStill";
 import { DecisionPanel } from "./DecisionPanel";
+import { StepMark } from "./Guide";
 import { BandChip, Chip, DemotedChip } from "./StatusChip";
 import { formatClock, formatDay } from "@/lib/events";
 import { waitingFor } from "@/lib/site";
@@ -228,6 +229,7 @@ function CaseHeader({ event, check }: { event: TriageEvent; check: CrossCheck })
   return (
     <header className="shrink-0 border-b border-line bg-surface px-5 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <StepMark n={2} />
         <h1 className="text-[17px] font-medium tracking-[-0.01em] text-text">
           {event.plate === "—" ? event.zone : event.plate}
         </h1>

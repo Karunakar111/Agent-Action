@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useConsole } from "./ConsoleProvider";
+import { StepMark } from "./Guide";
 import { BandChip, DemotedChip } from "./StatusChip";
 import { crossCheck } from "@/lib/console";
 import { waitingFor } from "@/lib/site";
@@ -23,7 +24,10 @@ export function QueueRail() {
       className="flex min-h-0 flex-1 flex-col border-r border-line bg-surface"
     >
       <div className="flex shrink-0 items-baseline justify-between border-b border-line px-3 py-2.5">
-        <h2 className="text-[13px] font-medium text-text">Review queue</h2>
+        <h2 className="flex items-center gap-2 text-[13px] font-medium text-text">
+          <StepMark n={1} />
+          Review queue
+        </h2>
         <p className="text-[12px] text-muted">
           <span className="text-dim">{Math.max(waiting, 0)}</span> waiting
         </p>
