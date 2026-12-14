@@ -22,11 +22,13 @@ The project page at `/` and the first-visit guide on the console (v2) are
 in scope: recruiters could not tell what to click without them. Keep the
 guide to one dismissible strip, not a modal tour.
 
-## Visual system (v2, control room)
+## Visual system (v2, plain SaaS)
 
-Warm near-black greys, IBM Plex Sans / Mono, Barlow Condensed for labels
-(`label-caps` utility). White is the operator's next action and focus;
-amber is review/conflict; red is final only. Camera frames in
+Light and familiar on purpose: a reviewer with ten seconds should feel at
+home. White surfaces, Inter, IBM Plex Mono for data. Near-black ink is the
+operator's next action; amber is review/conflict; red is final only. One
+idea per screen: details sit behind "More details". The project page at `/`
+is one screen; the long argument lives at `/case-study`. Camera frames in
 `public/frames/` are AI-generated illustrations and are labelled as such.
 
 If a task seems to need one of these, stub it or hardcode it and say so.

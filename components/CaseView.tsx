@@ -5,7 +5,7 @@ import { CameraSchematic } from "./CameraSchematic";
 import { CameraStill } from "./CameraStill";
 import { DecisionPanel } from "./DecisionPanel";
 import { StepMark } from "./Guide";
-import { BandChip, Chip, DemotedChip } from "./StatusChip";
+import { BandChip, DemotedChip } from "./StatusChip";
 import { formatClock, formatDay } from "@/lib/events";
 import { waitingFor } from "@/lib/site";
 import { sentenceOf } from "@/lib/trail";
@@ -134,69 +134,85 @@ export function CaseView({
       {/* Evidence column — the only thing that scrolls. */}
       <section
         aria-label="Event evidence"
-        className="flex min-h-0 flex-col xl:border-r xl:border-line"
+        className="flex min-h-0 flex-col bg-bg xl:border-r xl:border-line"
       >
         <CaseHeader event={event} check={check} />
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <CameraHero event={event} />
+          <div className="mx-auto max-w-[700px] space-y-4 px-6 py-6">
+            <CameraHero event={event} />
 
-          {check.demoted && check.conflict && (
-            <ConflictPanel
-              check={check}
-              open={recordOpen}
-              onOpen={() => setRecordOpen(true)}
+            {/* The moment the piece is about: the agent is wrong, and why. */}
+            {check.demoted && check.conflict && (
+              <ConflictPanel
+                check={check}
+                open={recordOpen}
+                onOpen={() => setRecordOpen(true)}
+              />
+            )}
+
+            <Reasoning
+              lines={event.reasoning}
+              lead={check.actionBand === "check" ? 99 : check.actionBand === "review" ? 3 : 1}
+              failed={blocked}
+              retrying={retrying}
+              open={reasoningOpen}
+              onToggle={() => setReasoningOpen((v) => !v)}
+              onRetry={retryReasoning}
             />
-          )}
 
-          <Block title="AI assessment">
-            <dl className="space-y-2">
-              <Row label="Detection">
-                <span className="text-text">{BAND_COPY[event.detection.band]}</span>
-                <span className="ml-2 text-dim">{event.detection.note}</span>
-              </Row>
-              {/* Both values stay — detection and action confidence are
-                  separate and are shown when they disagree (agent-ui.md). */}
-              {bandsDisagree(event, check) && (
-                <Row label="Proposed action">
-                  <span className="text-text">{BAND_COPY[check.actionBand]}</span>
-                  {check.demoted && (
-                    <span className="ml-2 text-dim">Lowered by the console after it found a conflicting record.</span>
+            {/* Everything else a careful operator might want, one click away
+                so the first screen carries only the decision. */}
+            <details className="group rounded-xl border border-line bg-surface">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3.5 text-[14px] font-medium text-text">
+                More details
+                <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-180">
+                  ⌄
+                </span>
+              </summary>
+              <div className="space-y-5 border-t border-line px-5 py-4">
+                <dl className="space-y-2">
+                  <Row label="Detection">
+                    <span className="text-text">{BAND_COPY[event.detection.band]}</span>
+                    <span className="ml-2 text-dim">{event.detection.note}</span>
+                  </Row>
+                  {/* Both values stay: detection and action confidence are
+                      separate and are shown when they disagree (agent-ui.md). */}
+                  {bandsDisagree(event, check) && (
+                    <Row label="Proposed action">
+                      <span className="text-text">{BAND_COPY[check.actionBand]}</span>
+                      {check.demoted && (
+                        <span className="ml-2 text-dim">
+                          Lowered by the console after it found a conflicting record.
+                        </span>
+                      )}
+                    </Row>
                   )}
-                </Row>
-              )}
-              {event.policy && (
-                <Row label="Site policy">
-                  <span className="font-mono text-[12px] text-dim">{event.policy}</span>
-                </Row>
-              )}
-            </dl>
-          </Block>
+                  {event.policy && (
+                    <Row label="Site rule">
+                      <span className="font-mono text-[12px] text-dim">{event.policy}</span>
+                    </Row>
+                  )}
+                </dl>
 
-          <Reasoning
-            lines={event.reasoning}
-            lead={check.actionBand === "check" ? 99 : check.actionBand === "review" ? 3 : 1}
-            failed={blocked}
-            retrying={retrying}
-            open={reasoningOpen}
-            onToggle={() => setReasoningOpen((v) => !v)}
-            onRetry={retryReasoning}
-          />
-
-          {check.repeats.length > 0 && (
-            <Block title="Related previous decisions">
-              <ul className="space-y-2">
-                {check.repeats.map((entry) => (
-                  <li key={entry.id} className="text-[13px] leading-relaxed text-dim">
-                    <span className="font-mono text-[11px] text-muted">
-                      {formatDay(entry.at)}
-                    </span>{" "}
-                    — {sentenceOf(entry)}
-                  </li>
-                ))}
-              </ul>
-            </Block>
-          )}
+                {check.repeats.length > 0 && (
+                  <div>
+                    <h3 className="label-caps">Earlier decisions on this vehicle</h3>
+                    <ul className="mt-2 space-y-2">
+                      {check.repeats.map((entry) => (
+                        <li key={entry.id} className="text-[13px] leading-relaxed text-dim">
+                          <span className="font-mono text-[11px] text-muted">
+                            {formatDay(entry.at)}
+                          </span>{" "}
+                          · {sentenceOf(entry)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </details>
+          </div>
         </div>
       </section>
 
@@ -216,49 +232,31 @@ export function CaseView({
   );
 }
 
-/** Who, what, where and when — the facts that identify the case. */
+/** Who, what, where and when: the facts that identify the case. */
 function CaseHeader({ event, check }: { event: TriageEvent; check: CrossCheck }) {
   return (
-    <header className="shrink-0 border-b border-line bg-surface px-5 py-3.5">
+    <header className="shrink-0 border-b border-line bg-surface px-6 py-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <StepMark n={2} />
-        <h1 className="font-display text-[26px] leading-none font-semibold tracking-[0.02em] text-text">
+        <h1 className="text-[22px] leading-none font-semibold tracking-[-0.015em] text-text">
           {event.plate === "—" ? event.zone : event.plate}
         </h1>
-        <BandChip band={check.actionBand} />
-        {check.demoted && <DemotedChip />}
-        <Chip>
-          <span className="font-mono">{event.id.toUpperCase()}</span>
-        </Chip>
+        {check.demoted ? <DemotedChip /> : <BandChip band={check.actionBand} />}
       </div>
-      <dl className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[12px]">
-        <Fact label="Camera">{event.camera}</Fact>
-        <Fact label="Location">{event.zone}</Fact>
-        <Fact label="Detected">
-          <span className="font-mono">{formatClock(event.recordedAt)}</span>
-        </Fact>
-        <Fact label="Waiting">
-          <span className="font-mono">{waitingFor(event.recordedAt)}</span>
-        </Fact>
-      </dl>
+      <p className="mt-2 text-[13px] text-muted">
+        {event.camera} · {event.zone} · detected{" "}
+        <span className="font-mono">{formatClock(event.recordedAt)}</span> · waiting{" "}
+        <span className="font-mono">{waitingFor(event.recordedAt)}</span>
+      </p>
     </header>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline gap-1.5">
-      <dt className="text-muted">{label}</dt>
-      <dd className="text-dim">{children}</dd>
-    </div>
   );
 }
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border-b border-line px-5 py-5 last:border-b-0">
+    <section className="rounded-xl border border-line bg-surface px-5 py-4">
       <h2 className="label-caps">{title}</h2>
-      <div className="mt-3">{children}</div>
+      <div className="mt-2.5">{children}</div>
     </section>
   );
 }
@@ -293,40 +291,33 @@ function ConflictPanel({
   return (
     <section
       aria-labelledby="conflict-heading"
-      className="relative border-b border-line bg-warn-dim/60 px-5 py-5"
+      className="rounded-xl border border-warn/60 bg-warn-dim px-5 py-4"
     >
-      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-warn" />
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex items-center gap-2">
         <span
           aria-hidden="true"
-          className="flex h-5 w-5 items-center justify-center bg-warn font-mono text-[12px] font-medium text-[#241a05]"
+          className="flex h-5 w-5 items-center justify-center rounded-full bg-warn text-[12px] font-bold text-white"
         >
           !
         </span>
-        <h2
-          id="conflict-heading"
-          className="font-display text-[17px] font-semibold tracking-[0.04em] text-warn-strong uppercase"
-        >
-          Conflicting permit found
+        <h2 id="conflict-heading" className="text-[14px] font-semibold text-warn-strong">
+          The agent missed something
         </h2>
-        <Chip className="border-warn/50 text-warn-strong">
-          <span className="font-mono">Permit {conflict.authorises?.permit}</span>
-        </Chip>
       </div>
 
-      <p className="mt-3 max-w-[40rem] text-[17px] leading-snug text-text">
-        Permit {conflict.authorises?.permit} authorises this trailer in the north fire lane
+      <p className="mt-2 text-[17px] leading-snug font-medium text-text">
+        Permit {conflict.authorises?.permit} allows this trailer in the north fire lane
         until {formatClock(conflict.authorises!.until)}. {conflict.operator} released it at{" "}
         {formatClock(conflict.at)}.
       </p>
 
-      <p className="mt-2 text-[13px] leading-relaxed text-dim">
-        The camera detection is correct, but the agent does not have access to the permit
-        log.
+      <p className="mt-1.5 text-[13.5px] leading-relaxed text-dim">
+        The camera is right about what it sees. The agent cannot read the permit log, so it
+        does not know the trailer is allowed there.
       </p>
 
       {open ? (
-        <div className="mt-3 border-l border-line-strong pl-4">
+        <div className="mt-3 rounded-lg bg-surface/70 px-3.5 py-2.5">
           {/* Same helper the trail renders through, so the record and the log
               cannot say different things about the same decision. */}
           <p className="text-[13px] leading-relaxed text-dim">{sentenceOf(conflict)}</p>
@@ -335,7 +326,7 @@ function ConflictPanel({
         <button
           type="button"
           onClick={onOpen}
-          className="mt-3 rounded-[2px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
+          className="mt-3 rounded-lg border border-warn/60 bg-surface px-3 py-1.5 text-[13px] font-medium text-text hover:bg-white"
         >
           View release record{" "}
           <kbd className="keycap ml-1.5">1</kbd>
@@ -365,7 +356,7 @@ function Reasoning({
 }) {
   if (failed) {
     return (
-      <Block title="Why the agent proposed this">
+      <Block title="Why the agent suggested this">
         <p className="text-[15px] text-text">The agent&rsquo;s reasoning did not load.</p>
         <p className="mt-1.5 text-[13px] leading-relaxed text-dim">
           You can still override or take no action — those do not depend on it. Approving
@@ -375,7 +366,7 @@ function Reasoning({
           type="button"
           onClick={onRetry}
           aria-busy={retrying}
-          className="mt-3 rounded-[2px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
+          className="mt-3 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
         >
           {retrying ? "Retrying…" : "Retry loading reasoning"}
         </button>
@@ -388,7 +379,7 @@ function Reasoning({
   const [first, ...rest] = shown;
 
   return (
-    <Block title="Why the agent proposed this">
+    <Block title="Why the agent suggested this">
       <p className="text-[15px] leading-relaxed text-text">{first}</p>
       {rest.length > 0 && (
         <ol className="mt-2 space-y-1.5 border-l border-line pl-4">
@@ -423,18 +414,24 @@ function CameraHero({ event }: { event: TriageEvent }) {
   const alt = `Still from ${event.camera}. ${event.detection.summary}, outlined in the frame.`;
 
   return (
-    <section aria-label="Camera evidence" className="border-b border-line bg-sunken">
+    <section
+      aria-label="Camera evidence"
+      className="overflow-hidden rounded-xl border border-line bg-surface"
+    >
       {view === "camera" ? (
         <CameraStill frame={event.frame} at={event.recordedAt} alt={alt} />
       ) : (
         <CameraSchematic frame={event.frame} at={event.recordedAt} alt={alt} />
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
-        <p className="min-w-0 flex-1 text-[14px] text-text">{event.detection.summary}</p>
+        <p className="min-w-0 flex-1 text-[14px] text-text">
+          <span className="text-muted">Agent sees: </span>
+          {event.detection.summary}
+        </p>
         <div
           role="group"
           aria-label="Evidence view"
-          className="flex shrink-0 border border-line-strong"
+          className="flex shrink-0 rounded-lg bg-raised p-0.5"
         >
           {(["camera", "plan"] as const).map((v) => (
             <button
@@ -442,8 +439,8 @@ function CameraHero({ event }: { event: TriageEvent }) {
               type="button"
               aria-pressed={view === v}
               onClick={() => setView(v)}
-              className={`px-2.5 py-1 text-[12px] ${
-                view === v ? "bg-raised text-text" : "text-muted hover:text-text"
+              className={`rounded-md px-2.5 py-1 text-[12px] ${
+                view === v ? "bg-surface font-medium text-text shadow-sm" : "text-muted hover:text-text"
               }`}
             >
               {v === "camera" ? "Camera" : "Plan view"}

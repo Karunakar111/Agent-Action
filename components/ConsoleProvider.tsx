@@ -17,7 +17,6 @@ import { DecisionStrip, UNDO_SECONDS } from "./DecisionStrip";
 import type { Strip } from "./DecisionStrip";
 import { AppHeader, PrototypeFooter } from "./AppHeader";
 import { GuideBar } from "./Guide";
-import { SideNav } from "./SideNav";
 import { crossCheck } from "@/lib/console";
 import {
   DEMOTION_REASON,
@@ -520,8 +519,8 @@ export function ConsoleProvider({
     closeGuide,
   };
 
-  // The intro at / is not the console: no status bar, no decision band.
-  const chrome = pathname !== "/";
+  // The project pages are not the console: no status bar, no decision band.
+  const chrome = pathname !== "/" && pathname !== "/case-study";
 
   return (
     <Ctx.Provider value={value}>
@@ -546,16 +545,7 @@ export function ConsoleProvider({
       ) : null}
       {/* Everything below the chrome shares one bounded box; whatever is
           inside it does its own scrolling. */}
-      {/* A persistent sidebar, so the sections of the product are always
-          visible and one click away. Not on the project page at /. */}
-      {chrome ? (
-        <div className="flex min-h-0 flex-1">
-          <SideNav />
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
-        </div>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-      )}
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       {chrome && <PrototypeFooter />}
     </Ctx.Provider>
   );

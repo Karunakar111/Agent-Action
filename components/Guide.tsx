@@ -24,7 +24,7 @@ export function GuideBar() {
   return (
     <section
       aria-label="How to use this console"
-      className="shrink-0 border-b border-line-strong bg-raised"
+      className="shrink-0 border-b border-[#dbe5f7] bg-[#f3f7fe]"
     >
       <div className="flex flex-wrap items-start gap-x-8 gap-y-3 px-4 py-3">
         <div className="max-w-[22rem]">
@@ -32,8 +32,7 @@ export function GuideBar() {
             You are the shift operator
           </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-dim">
-            An AI agent watches the depot cameras and recommends what to do. Nothing
-            happens until you decide. Start with{" "}
+            An AI agent watches the cameras and suggests what to do. You make the call. Start with{" "}
             <span className="whitespace-nowrap text-text">{subject}</span>.
           </p>
         </div>
@@ -54,7 +53,7 @@ export function GuideBar() {
           <button
             type="button"
             onClick={closeGuide}
-            className="rounded-[2px] bg-primary px-3.5 py-2 text-[13px] font-medium text-on-primary hover:bg-primary-strong"
+            className="rounded-lg bg-primary px-3.5 py-2 text-[13px] font-medium text-on-primary hover:bg-primary-strong"
           >
             Got it, start
           </button>

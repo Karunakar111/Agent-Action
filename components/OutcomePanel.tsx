@@ -44,7 +44,7 @@ export function OutcomePanel({
             ref={headingRef}
             tabIndex={-1}
             aria-live="polite"
-            className="font-display text-[26px] leading-none font-semibold tracking-[0.03em] text-text uppercase focus:outline-none"
+            className="font-display text-[26px] leading-none font-semibold tracking-[-0.01em] text-text focus:outline-none"
           >
             {tookLabelOf(entry)}
           </h1>
@@ -59,7 +59,7 @@ export function OutcomePanel({
             <h2 className="label-caps">
               Camera evidence
             </h2>
-            <div className="mt-2 overflow-hidden rounded-[3px] border border-line-strong bg-sunken">
+            <div className="mt-2 overflow-hidden rounded-xl border border-line-strong bg-sunken">
               <CameraStill
                 frame={event.frame}
                 at={event.recordedAt}
@@ -88,7 +88,7 @@ export function OutcomePanel({
               </h2>
               {/* The exact sentence in the log, so "it is recorded" is shown
                   rather than claimed. */}
-              <p className="mt-2 rounded-[3px] border border-line bg-surface px-3.5 py-2.5 text-[13px] leading-relaxed text-dim">
+              <p className="mt-2 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] leading-relaxed text-dim">
                 {sentenceOf(entry)}
               </p>
             </section>
@@ -97,14 +97,14 @@ export function OutcomePanel({
               <button
                 type="button"
                 onClick={onNext}
-                className="rounded-[2px] bg-primary px-4 py-2 text-[14px] font-medium text-on-primary hover:bg-primary-strong"
+                className="rounded-lg bg-primary px-4 py-2 text-[14px] font-medium text-on-primary hover:bg-primary-strong"
               >
                 {remaining > 0 ? "Next proposal" : "Back to the queue"}{" "}
                 <kbd className="keycap ml-1.5 border-on-primary/30 bg-transparent text-on-primary/70">n</kbd>
               </button>
               <Link
                 href="/trail"
-                className="rounded-[2px] border border-line-strong bg-raised px-4 py-2 text-[14px] text-text hover:border-primary"
+                className="rounded-lg border border-line-strong bg-raised px-4 py-2 text-[14px] text-text hover:border-primary"
               >
                 View activity
               </Link>

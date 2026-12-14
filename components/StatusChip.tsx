@@ -12,12 +12,12 @@ const BAND: Record<ConfidenceBand, { label: string; meaning: string; className: 
   clear: {
     label: "Clear",
     meaning: "The agent is confident. Approving takes one keystroke.",
-    className: "border-line-strong text-dim",
+    className: "border-line bg-raised text-dim",
   },
   check: {
     label: "Check",
     meaning: "Worth a look. The agent's reasoning is shown without a click.",
-    className: "border-line-strong bg-raised text-text",
+    className: "border-line-strong bg-surface text-text",
   },
   review: {
     label: "Needs review",
@@ -46,10 +46,8 @@ export function DemotedChip() {
       className="border-warn/50 bg-warn-dim text-warn-strong"
       title="The console found a record the agent cannot see that conflicts with its recommendation."
     >
-      <span aria-hidden="true" className="mr-1">
-        ▲
-      </span>
-      Confidence lowered
+      <span aria-hidden="true" className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-warn" />
+      Conflict found
     </Chip>
   );
 }
@@ -67,7 +65,7 @@ export function Chip({
   return (
     <span
       title={title}
-      className={`inline-flex items-center rounded-[2px] border px-1.5 py-0.5 text-[11px] leading-none whitespace-nowrap ${
+      className={`inline-flex items-center rounded-full border px-2 py-[3px] text-[11.5px] leading-none font-medium whitespace-nowrap ${
         title ? "cursor-help" : ""
       } ${className}`}
     >

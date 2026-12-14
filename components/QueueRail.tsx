@@ -25,7 +25,7 @@ export function QueueRail() {
       className="flex min-h-0 flex-1 flex-col border-r border-line bg-surface"
     >
       <div className="flex shrink-0 items-baseline justify-between border-b border-line px-3 py-2.5">
-        <h2 className="flex items-center gap-2 label-caps text-dim">
+        <h2 className="flex items-center gap-2 text-[13px] font-semibold text-text">
           <StepMark n={1} />
           Review queue
         </h2>
@@ -89,14 +89,14 @@ function Row({
         disabled={done}
         aria-current={current ? "true" : undefined}
         className={`w-full border-l-2 py-3 pr-3 pl-[10px] text-left ${
-          current ? "border-l-primary bg-raised" : "border-l-transparent"
+          current ? "border-l-text bg-raised" : "border-l-transparent"
         } ${!current && browsed ? "bg-raised/50" : ""} ${
           done ? "cursor-default opacity-55" : "hover:bg-raised/40"
         }`}
       >
         <span className="flex gap-3">
           <span
-            className={`relative w-[92px] shrink-0 overflow-hidden border border-line ${
+            className={`relative w-[92px] shrink-0 overflow-hidden rounded-md ${
               done ? "opacity-50 grayscale" : ""
             }`}
           >
@@ -105,7 +105,7 @@ function Row({
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline justify-between gap-2">
               <span
-                className={`truncate font-display text-[17px] leading-tight font-semibold tracking-[0.02em] ${
+                className={`truncate text-[14px] leading-tight font-semibold ${
                   done ? "text-muted" : "text-text"
                 }`}
               >
@@ -121,12 +121,8 @@ function Row({
           </span>
         </span>
 
-        <span className="mt-2 flex flex-wrap items-center gap-1.5">
-          <BandChip band={check.actionBand} />
-          {check.demoted && <DemotedChip />}
-          <span className="ml-auto truncate font-mono text-[10.5px] text-muted">
-            {event.frame.cameraLabel}
-          </span>
+        <span className="mt-2.5 flex items-center gap-1.5 pl-[104px]">
+          {check.demoted ? <DemotedChip /> : <BandChip band={check.actionBand} />}
         </span>
       </button>
     </li>

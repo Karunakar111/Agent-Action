@@ -65,18 +65,17 @@ export function CameraStill({
       <img
         src={full ? scene.src : scene.thumb}
         alt=""
-        className="absolute inset-0 h-full w-full object-cover saturate-[0.78]"
+        className="absolute inset-0 h-full w-full object-cover saturate-[0.9]"
         draggable={false}
       />
 
-      {/* Feed treatment: a vignette and faint scan lines, so a clean
-          photograph reads as a monitored stream. */}
+      {/* A light vignette, so the burned-in text stays legible. */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%), repeating-linear-gradient(0deg, rgba(0,0,0,0.10) 0px, rgba(0,0,0,0.10) 1px, transparent 1px, transparent 3px)",
+            "radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.35) 100%)",
         }}
       />
 
