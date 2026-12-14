@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { CameraSchematic } from "./CameraSchematic";
 import { CameraStill } from "./CameraStill";
 import { DecisionPanel } from "./DecisionPanel";
 import { StepMark } from "./Guide";
@@ -138,6 +139,8 @@ export function CaseView({
         <CaseHeader event={event} check={check} />
 
         <div className="min-h-0 flex-1 overflow-y-auto">
+          <CameraHero event={event} />
+
           {check.demoted && check.conflict && (
             <ConflictPanel
               check={check}
@@ -145,17 +148,6 @@ export function CaseView({
               onOpen={() => setRecordOpen(true)}
             />
           )}
-
-          <Block title="Camera evidence">
-            <div className="max-w-2xl overflow-hidden rounded-[6px] border border-line-strong bg-sunken p-1">
-              <CameraStill
-                frame={event.frame}
-                at={event.recordedAt}
-                alt={`Still from ${event.camera}. ${event.detection.summary}, outlined in the frame.`}
-              />
-            </div>
-            <p className="mt-2.5 text-[13px] text-dim">{event.detection.summary}</p>
-          </Block>
 
           <Block title="AI assessment">
             <dl className="space-y-2">
@@ -169,7 +161,7 @@ export function CaseView({
                 <Row label="Proposed action">
                   <span className="text-text">{BAND_COPY[check.actionBand]}</span>
                   {check.demoted && (
-                    <span className="ml-2 text-dim">Demoted by the console.</span>
+                    <span className="ml-2 text-dim">Lowered by the console after it found a conflicting record.</span>
                   )}
                 </Row>
               )}
@@ -227,10 +219,10 @@ export function CaseView({
 /** Who, what, where and when — the facts that identify the case. */
 function CaseHeader({ event, check }: { event: TriageEvent; check: CrossCheck }) {
   return (
-    <header className="shrink-0 border-b border-line bg-surface px-5 py-3">
+    <header className="shrink-0 border-b border-line bg-surface px-5 py-3.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <StepMark n={2} />
-        <h1 className="text-[17px] font-medium tracking-[-0.01em] text-text">
+        <h1 className="font-display text-[26px] leading-none font-semibold tracking-[0.02em] text-text">
           {event.plate === "—" ? event.zone : event.plate}
         </h1>
         <BandChip band={check.actionBand} />
@@ -264,11 +256,9 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border-b border-line px-5 py-4 last:border-b-0">
-      <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
-        {title}
-      </h2>
-      <div className="mt-2.5">{children}</div>
+    <section className="border-b border-line px-5 py-5 last:border-b-0">
+      <h2 className="label-caps">{title}</h2>
+      <div className="mt-3">{children}</div>
     </section>
   );
 }
@@ -276,7 +266,7 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-3">
-      <dt className="w-28 shrink-0 text-[12px] text-muted">{label}</dt>
+      <dt className="w-32 shrink-0 text-[12.5px] text-muted">{label}</dt>
       <dd className="min-w-[12rem] flex-1 text-[13px] leading-relaxed">{children}</dd>
     </div>
   );
@@ -303,10 +293,20 @@ function ConflictPanel({
   return (
     <section
       aria-labelledby="conflict-heading"
-      className="border-b border-line border-l-2 border-l-warn bg-warn-dim/40 px-5 py-4"
+      className="relative border-b border-line bg-warn-dim/60 px-5 py-5"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id="conflict-heading" className="text-[15px] font-medium text-warn-strong">
+      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-warn" />
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span
+          aria-hidden="true"
+          className="flex h-5 w-5 items-center justify-center bg-warn font-mono text-[12px] font-medium text-[#241a05]"
+        >
+          !
+        </span>
+        <h2
+          id="conflict-heading"
+          className="font-display text-[17px] font-semibold tracking-[0.04em] text-warn-strong uppercase"
+        >
           Conflicting permit found
         </h2>
         <Chip className="border-warn/50 text-warn-strong">
@@ -314,7 +314,7 @@ function ConflictPanel({
         </Chip>
       </div>
 
-      <p className="mt-2 text-[16px] leading-snug text-text">
+      <p className="mt-3 max-w-[40rem] text-[17px] leading-snug text-text">
         Permit {conflict.authorises?.permit} authorises this trailer in the north fire lane
         until {formatClock(conflict.authorises!.until)}. {conflict.operator} released it at{" "}
         {formatClock(conflict.at)}.
@@ -335,10 +335,10 @@ function ConflictPanel({
         <button
           type="button"
           onClick={onOpen}
-          className="mt-3 rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
+          className="mt-3 rounded-[2px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
         >
           View release record{" "}
-          <kbd className="ml-1 font-mono text-[11px] text-muted">1</kbd>
+          <kbd className="keycap ml-1.5">1</kbd>
         </button>
       )}
     </section>
@@ -375,7 +375,7 @@ function Reasoning({
           type="button"
           onClick={onRetry}
           aria-busy={retrying}
-          className="mt-3 rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
+          className="mt-3 rounded-[2px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
         >
           {retrying ? "Retrying…" : "Retry loading reasoning"}
         </button>
@@ -410,5 +410,47 @@ function Reasoning({
         </button>
       )}
     </Block>
+  );
+}
+
+/**
+ * The feed first, edge to edge: it is the evidence the agent acted on and
+ * the brightest thing on screen. A plan view sits one click away for the
+ * geometric claim ("across the lane, not in a bay").
+ */
+function CameraHero({ event }: { event: TriageEvent }) {
+  const [view, setView] = useState<"camera" | "plan">("camera");
+  const alt = `Still from ${event.camera}. ${event.detection.summary}, outlined in the frame.`;
+
+  return (
+    <section aria-label="Camera evidence" className="border-b border-line bg-sunken">
+      {view === "camera" ? (
+        <CameraStill frame={event.frame} at={event.recordedAt} alt={alt} />
+      ) : (
+        <CameraSchematic frame={event.frame} at={event.recordedAt} alt={alt} />
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+        <p className="min-w-0 flex-1 text-[14px] text-text">{event.detection.summary}</p>
+        <div
+          role="group"
+          aria-label="Evidence view"
+          className="flex shrink-0 border border-line-strong"
+        >
+          {(["camera", "plan"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+              className={`px-2.5 py-1 text-[12px] ${
+                view === v ? "bg-raised text-text" : "text-muted hover:text-text"
+              }`}
+            >
+              {v === "camera" ? "Camera" : "Plan view"}
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }

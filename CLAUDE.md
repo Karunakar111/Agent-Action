@@ -15,8 +15,19 @@ One API route, `/api/triage`, calls a model to produce reasoning text.
 
 ## Out of scope — do not build these
 
-Auth, login, settings, onboarding, landing page, dark mode toggle,
-multi-user, real camera integration, mobile layouts, a database.
+Auth, login, settings, dark mode toggle, multi-user, real camera
+integration, mobile layouts, a database.
+
+The project page at `/` and the first-visit guide on the console (v2) are
+in scope: recruiters could not tell what to click without them. Keep the
+guide to one dismissible strip, not a modal tour.
+
+## Visual system (v2, control room)
+
+Warm near-black greys, IBM Plex Sans / Mono, Barlow Condensed for labels
+(`label-caps` utility). White is the operator's next action and focus;
+amber is review/conflict; red is final only. Camera frames in
+`public/frames/` are AI-generated illustrations and are labelled as such.
 
 If a task seems to need one of these, stub it or hardcode it and say so.
 

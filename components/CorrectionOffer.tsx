@@ -48,14 +48,14 @@ export function CorrectionOffer({
         <button
           type="button"
           onClick={onCorrect}
-          className="rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
+          className="rounded-[2px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
         >
-          {correctingAction} <kbd className="ml-1 font-mono text-[11px] text-muted">r</kbd>
+          {correctingAction} <kbd className="keycap ml-1.5">r</kbd>
         </button>
         <button
           type="button"
           onClick={onDismiss}
-          className="rounded-[4px] px-2 py-1.5 text-[12px] text-muted hover:text-text"
+          className="rounded-[2px] px-2 py-1.5 text-[12px] text-muted hover:text-text"
         >
           Dismiss
         </button>

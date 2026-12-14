@@ -100,9 +100,9 @@ export function DecisionStrip({
               type="button"
               onClick={onUndo}
               aria-label={`Undo ${tookLabelOf(strip.entry).toLowerCase()} on ${strip.where}`}
-              className="rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
+              className="rounded-[2px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
             >
-              Undo <kbd className="ml-1 font-mono text-[11px] text-muted">u</kbd>
+              Undo <kbd className="keycap ml-1.5">u</kbd>
             </button>
           </>
         ) : strip.kind === "committed" ? (
@@ -132,7 +132,7 @@ function Dismiss({ onDismiss }: { onDismiss: () => void }) {
     <button
       type="button"
       onClick={onDismiss}
-      className="rounded-[4px] px-2 py-1 text-[12px] text-muted hover:text-text"
+      className="rounded-[2px] px-2 py-1 text-[12px] text-muted hover:text-text"
     >
       Dismiss
     </button>

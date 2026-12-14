@@ -1,61 +1,100 @@
 @import "tailwindcss";
 
 /*
-  A restrained operational theme. One deliberate scheme, no toggle (out of
-  scope, CLAUDE.md). Dark, because the camera evidence should be the
-  brightest thing on the screen.
+  Control room. One deliberate scheme, no toggle (out of scope, CLAUDE.md).
+  Dark and nearly colourless, so the camera feed is the brightest and most
+  colourful thing on screen, and the only colours left are the ones that
+  mean something.
 
-  Colour carries meaning and nothing else:
-
-    blue   — the recommended action, and focus
-    amber  — a contradiction, a warning, something needing review
+    white  — the operator's next action, selection and focus
+    amber  — a contradiction, or a state needing review
     red    — a consequence that cannot be taken back
     grey   — everything else, including alternatives
 
-  Alternatives are deliberately neutral. Choosing a different action from
-  the agent is not an error and must not look like one.
+  The greys are warm rather than the usual blue-slate, so the UI reads as
+  equipment rather than as a default dashboard template. Alternatives stay
+  neutral: choosing a different action from the agent is not an error and
+  must not look like one.
 */
 @theme {
   /* surfaces, lightest content on darkest ground */
-  --color-bg: #0f1115;
-  --color-surface: #161a20;
-  --color-raised: #1d232b;
-  --color-sunken: #0a0c0f;
-  --color-line: #2c3440;
-  --color-line-strong: #3d4757;
+  --color-bg: #0b0b0a;
+  --color-surface: #121211;
+  --color-raised: #1b1b19;
+  --color-sunken: #070706;
+  --color-line: #262522;
+  --color-line-strong: #3b3a35;
 
   /* text — checked against --color-surface for WCAG AA */
-  --color-text: #f3f4f6;
-  --color-dim: #b6bec9;
-  --color-muted: #7f8996;
+  --color-text: #eeece6;
+  --color-dim: #b4b0a6;
+  --color-muted: #858177;
 
-  /* the recommended action, and focus */
-  --color-primary: #4f7df3;
-  --color-primary-strong: #6f95f6;
-  --color-primary-dim: #16233f;
+  /* the operator's next action, selection and focus */
+  --color-primary: #eeece6;
+  --color-primary-strong: #ffffff;
+  --color-primary-dim: #1d1d1a;
+  --color-on-primary: #0b0b0a;
 
   /* a fact that contradicts the proposal, or a state needing review */
-  --color-warn: #d8a340;
-  --color-warn-strong: #e2b660;
-  --color-warn-dim: #2e2410;
+  --color-warn: #f0a92e;
+  --color-warn-strong: #f7bd52;
+  --color-warn-dim: #2a1e08;
 
   /* only for consequences that cannot be undone or corrected */
-  --color-final: #d46161;
-  --color-final-strong: #e08585;
-  --color-final-dim: #33191a;
+  --color-final: #ef5a4c;
+  --color-final-strong: #ff8073;
+  --color-final-dim: #2e1310;
 
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* the feed's own overlay colour: detection boxes and burned-in text */
+  --color-hud: #f0a92e;
 
-  /* subtle radii — 4px for controls, 6px for panels */
-  --radius-ctl: 4px;
-  --radius-panel: 6px;
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+  --font-display: var(--font-barlow-condensed);
+
+  /* near-square, like hardware: 2px controls, 3px panels */
+  --radius-ctl: 2px;
+  --radius-panel: 3px;
+}
+
+/*
+  Section labels set like control-room signage: condensed, upper case,
+  tracked. One utility so every label in the product is the same object.
+*/
+@utility label-caps {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: 600;
+  font-size: 12.5px;
+  line-height: 1;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+/* A key cap, so shortcuts read as keys and not as stray digits. */
+@utility keycap {
+  display: inline-flex;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.3rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-line-strong);
+  border-bottom-width: 2px;
+  border-radius: 2px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--color-dim);
+  background: var(--color-sunken);
 }
 
 body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans), system-ui, sans-serif;
+  font-feature-settings: "ss02";
   -webkit-font-smoothing: antialiased;
 }
 
@@ -63,7 +102,7 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 
 /* Panels own their scrolling; keep the scrollbars quiet. */
@@ -80,6 +119,20 @@ body {
   border-radius: 6px;
   border: 3px solid transparent;
   background-clip: content-box;
+}
+
+/* The recording light. Static under reduced motion (see below). */
+@keyframes rec-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.rec-dot {
+  animation: rec-pulse 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -121,9 +121,9 @@ export function Triage({
  */
 function EmptyQueue({ last }: { last: TrailEntry | undefined }) {
   return (
-    <div className="max-w-xl rounded-[6px] border border-line bg-surface">
+    <div className="max-w-xl rounded-[3px] border border-line bg-surface">
       <div className="border-b border-line px-5 py-4">
-        <h1 className="text-[16px] font-medium text-text">Review queue is clear</h1>
+        <h1 className="font-display text-[22px] leading-none font-semibold tracking-[0.03em] text-text uppercase">Review queue is clear</h1>
         <p className="mt-1.5 text-[13px] leading-relaxed text-dim">
           Nothing is waiting on you. The agent will add a proposal here when it detects an
           event in a fire lane, an unexpected bay, or a dock after hours.
@@ -162,7 +162,7 @@ function EmptyQueue({ last }: { last: TrailEntry | undefined }) {
       <div className="border-t border-line px-5 py-3.5">
         <Link
           href="/trail"
-          className="inline-block rounded-[4px] border border-line-strong bg-raised px-3.5 py-2 text-[13px] text-text hover:border-primary"
+          className="inline-block rounded-[2px] border border-line-strong bg-raised px-3.5 py-2 text-[13px] text-text hover:border-primary"
         >
           View activity
         </Link>

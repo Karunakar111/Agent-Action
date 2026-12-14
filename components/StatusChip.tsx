@@ -67,7 +67,7 @@ export function Chip({
   return (
     <span
       title={title}
-      className={`inline-flex items-center rounded-[4px] border px-1.5 py-0.5 text-[11px] leading-none whitespace-nowrap ${
+      className={`inline-flex items-center rounded-[2px] border px-1.5 py-0.5 text-[11px] leading-none whitespace-nowrap ${
         title ? "cursor-help" : ""
       } ${className}`}
     >

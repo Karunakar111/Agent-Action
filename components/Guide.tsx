@@ -24,7 +24,7 @@ export function GuideBar() {
   return (
     <section
       aria-label="How to use this console"
-      className="shrink-0 border-b border-primary/40 bg-primary-dim"
+      className="shrink-0 border-b border-line-strong bg-raised"
     >
       <div className="flex flex-wrap items-start gap-x-8 gap-y-3 px-4 py-3">
         <div className="max-w-[22rem]">
@@ -33,7 +33,8 @@ export function GuideBar() {
           </h2>
           <p className="mt-1 text-[13px] leading-relaxed text-dim">
             An AI agent watches the depot cameras and recommends what to do. Nothing
-            happens until you decide. Start with {subject}.
+            happens until you decide. Start with{" "}
+            <span className="whitespace-nowrap text-text">{subject}</span>.
           </p>
         </div>
 
@@ -53,12 +54,12 @@ export function GuideBar() {
           <button
             type="button"
             onClick={closeGuide}
-            className="rounded-[4px] bg-primary px-3.5 py-2 text-[13px] font-medium text-white hover:bg-primary-strong"
+            className="rounded-[2px] bg-primary px-3.5 py-2 text-[13px] font-medium text-on-primary hover:bg-primary-strong"
           >
             Got it, start
           </button>
           <p className="text-[11px] text-muted">
-            Press <kbd className="font-mono text-dim">?</kbd> to see this again
+            Press <kbd className="keycap">?</kbd> to see this again
           </p>
         </div>
       </div>
@@ -89,7 +90,7 @@ function Badge({ n }: { n: number }) {
   return (
     <span
       aria-hidden="true"
-      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary font-mono text-[11px] font-medium text-white"
+      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary font-mono text-[11px] font-medium text-on-primary"
     >
       {n}
     </span>

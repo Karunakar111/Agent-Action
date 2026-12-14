@@ -44,7 +44,7 @@ export function OutcomePanel({
             ref={headingRef}
             tabIndex={-1}
             aria-live="polite"
-            className="text-[17px] font-medium text-text"
+            className="font-display text-[26px] leading-none font-semibold tracking-[0.03em] text-text uppercase focus:outline-none"
           >
             {tookLabelOf(entry)}
           </h1>
@@ -56,10 +56,10 @@ export function OutcomePanel({
 
         <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
           <section aria-label="Camera evidence">
-            <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
+            <h2 className="label-caps">
               Camera evidence
             </h2>
-            <div className="mt-2 overflow-hidden rounded-[6px] border border-line-strong bg-sunken p-1">
+            <div className="mt-2 overflow-hidden rounded-[3px] border border-line-strong bg-sunken">
               <CameraStill
                 frame={event.frame}
                 at={event.recordedAt}
@@ -73,7 +73,7 @@ export function OutcomePanel({
 
           <div className="space-y-4">
             <section>
-              <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
+              <h2 className="label-caps">
                 What happened
               </h2>
               <p className="mt-2 text-[15px] leading-relaxed text-text">{entry.outcome}</p>
@@ -83,12 +83,12 @@ export function OutcomePanel({
             </section>
 
             <section>
-              <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
+              <h2 className="label-caps">
                 Written to activity
               </h2>
               {/* The exact sentence in the log, so "it is recorded" is shown
                   rather than claimed. */}
-              <p className="mt-2 rounded-[6px] border border-line bg-surface px-3.5 py-2.5 text-[13px] leading-relaxed text-dim">
+              <p className="mt-2 rounded-[3px] border border-line bg-surface px-3.5 py-2.5 text-[13px] leading-relaxed text-dim">
                 {sentenceOf(entry)}
               </p>
             </section>
@@ -97,14 +97,14 @@ export function OutcomePanel({
               <button
                 type="button"
                 onClick={onNext}
-                className="rounded-[4px] bg-primary px-4 py-2 text-[14px] font-medium text-white hover:bg-primary-strong"
+                className="rounded-[2px] bg-primary px-4 py-2 text-[14px] font-medium text-on-primary hover:bg-primary-strong"
               >
                 {remaining > 0 ? "Next proposal" : "Back to the queue"}{" "}
-                <kbd className="ml-1 font-mono text-[11px] opacity-70">n</kbd>
+                <kbd className="keycap ml-1.5 border-on-primary/30 bg-transparent text-on-primary/70">n</kbd>
               </button>
               <Link
                 href="/trail"
-                className="rounded-[4px] border border-line-strong bg-raised px-4 py-2 text-[14px] text-text hover:border-primary"
+                className="rounded-[2px] border border-line-strong bg-raised px-4 py-2 text-[14px] text-text hover:border-primary"
               >
                 View activity
               </Link>

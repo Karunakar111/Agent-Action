@@ -20,7 +20,7 @@ export default function Page() {
     <main className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-3xl px-5 py-8">
         <header className="border-b border-line pb-5">
-          <h1 className="text-[20px] font-medium tracking-[-0.01em] text-text">
+          <h1 className="font-display text-[28px] leading-none font-semibold tracking-[0.03em] text-text uppercase">
             Prototype state map
           </h1>
           <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-dim">
@@ -51,11 +51,11 @@ export default function Page() {
 
         {STATE_GROUPS.map((group) => (
           <section key={group.title} className="mt-7">
-            <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
+            <h2 className="label-caps">
               {group.title}
             </h2>
             <p className="mt-1.5 text-[13px] text-dim">{group.blurb}</p>
-            <ul className="mt-3 rounded-[6px] border border-line bg-surface">
+            <ul className="mt-3 rounded-[3px] border border-line bg-surface">
               {group.states.map((state) => (
                 <Row key={state.name} state={state} />
               ))}
@@ -64,7 +64,7 @@ export default function Page() {
         ))}
 
         <section className="mt-9">
-          <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
+          <h2 className="label-caps">
             Outside prototype scope
           </h2>
           <p className="mt-1.5 max-w-2xl text-[13px] leading-relaxed text-dim">
@@ -72,7 +72,7 @@ export default function Page() {
             built. The prototype focuses on human oversight of agent actions, so the
             downstream queues those decisions feed are named and left unimplemented.
           </p>
-          <ul className="mt-3 rounded-[6px] border border-line bg-surface">
+          <ul className="mt-3 rounded-[3px] border border-line bg-surface">
             {OUT_OF_SCOPE.map((state) => (
               <Row key={state.name} state={state} />
             ))}
@@ -100,7 +100,7 @@ function Row({ state }: { state: ConsoleState }) {
         {state.href ? (
           <code className="font-mono text-[11px] text-muted">{state.href}</code>
         ) : (
-          <span className="rounded-[4px] border border-line-strong px-1.5 py-0.5 text-[11px] text-muted">
+          <span className="rounded-[2px] border border-line-strong px-1.5 py-0.5 text-[11px] text-muted">
             Not implemented
           </span>
         )}

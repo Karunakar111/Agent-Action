@@ -79,22 +79,22 @@ export function DecisionPanel({
     >
       {/* Names the job before the options, so the column reads as one
           choice to make rather than five buttons of equal weight. */}
-      <div className="border-b border-line bg-raised/40 px-4 py-3">
-        <h2 className="flex items-center gap-2 text-[15px] font-medium text-text">
+      <div className="border-b border-line bg-sunken px-4 py-4">
+        <h2 className="flex items-center gap-2 font-display text-[20px] leading-none font-semibold tracking-[0.04em] text-text uppercase">
           <StepMark n={3} />
           Your decision
         </h2>
-        <p className="mt-1 text-[12px] leading-relaxed text-dim">
+        <p className="mt-2 text-[12.5px] leading-relaxed text-dim">
           Approve the agent, pick an alternative, or take no action. Each option says
           whether it can be undone before you commit.
         </p>
       </div>
 
-      <div className="border-b border-line px-4 py-3.5">
-        <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
-          Agent recommendation
-        </h2>
-        <p className="mt-2 text-[16px] leading-snug text-text">{event.proposal.label}</p>
+      <div className="border-b border-line px-4 py-4">
+        <h2 className="label-caps">Agent recommendation</h2>
+        <p className="mt-2.5 text-[18px] leading-snug font-medium text-text">
+          {event.proposal.label}
+        </p>
 
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <Chip className={risk.chip} title={risk.meaning}>{risk.label}</Chip>
@@ -108,9 +108,9 @@ export function DecisionPanel({
           onClick={onPressProposal}
           aria-describedby="approve-note"
           disabled={blocked && retrying}
-          className={`mt-3.5 w-full rounded-[4px] px-4 py-2.5 text-left text-[14px] font-medium ${
+          className={`mt-4 w-full rounded-[2px] px-4 py-3 text-left text-[14px] font-medium ${
             approvable
-              ? "bg-primary text-white hover:bg-primary-strong"
+              ? "bg-primary text-on-primary hover:bg-primary-strong"
               : "border border-line-strong bg-raised text-text hover:border-primary"
           }`}
         >
@@ -124,9 +124,15 @@ export function DecisionPanel({
                   ? `Approve — ${event.proposal.label.toLowerCase()}`
                   : "Review conflicting record to approve"}
             </span>
-            <kbd className="font-mono text-[11px] opacity-70">
-              {blocked ? "" : armed && gated ? "↵" : event.proposal.key}
-            </kbd>
+            {!blocked && (
+              <kbd
+                className={`keycap ${
+                  approvable ? "border-on-primary/30 bg-transparent text-on-primary/70" : ""
+                }`}
+              >
+                {armed && gated ? "↵" : event.proposal.key}
+              </kbd>
+            )}
           </span>
         </button>
         {!approvable && (
@@ -138,21 +144,19 @@ export function DecisionPanel({
         )}
       </div>
 
-      <div className="border-b border-line px-4 py-3.5">
-        <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
-          Operator alternatives
-        </h2>
-        <ul className="mt-2.5 space-y-2.5">
+      <div className="border-b border-line px-4 py-4">
+        <h2 className="label-caps">Or choose an alternative</h2>
+        <ul className="mt-3 space-y-2">
           {event.alternatives.map((alt) => (
             <li key={alt.id}>
               <button
                 type="button"
                 onClick={() => onDecide("override", alt)}
-                className="w-full rounded-[4px] border border-line-strong bg-raised px-3.5 py-2.5 text-left hover:border-primary"
+                className="w-full rounded-[2px] border border-line-strong bg-raised px-3.5 py-3 text-left hover:border-dim hover:bg-[#22221f]"
               >
                 <span className="flex items-baseline justify-between gap-3">
-                  <span className="text-[14px] text-text">{alt.label}</span>
-                  <kbd className="font-mono text-[11px] text-muted">{alt.key}</kbd>
+                  <span className="text-[14px] font-medium text-text">{alt.label}</span>
+                  <kbd className="keycap">{alt.key}</kbd>
                 </span>
                 <span className="mt-1.5 flex flex-wrap items-center gap-2">
                   <Chip
@@ -176,11 +180,11 @@ export function DecisionPanel({
           type="button"
           onClick={rejectOpen ? onCloseReject : onOpenReject}
           aria-expanded={rejectOpen}
-          className="w-full rounded-[4px] border border-line px-3.5 py-2 text-left text-[13px] text-dim hover:border-line-strong hover:text-text"
+          className="w-full rounded-[2px] border border-line px-3.5 py-2 text-left text-[13px] text-dim hover:border-line-strong hover:text-text"
         >
           <span className="flex items-baseline justify-between gap-3">
             <span>Take no action</span>
-            <kbd className="font-mono text-[11px] text-muted">{rejectOpen ? "esc" : "0"}</kbd>
+            <kbd className="keycap">{rejectOpen ? "esc" : "0"}</kbd>
           </span>
         </button>
 
@@ -191,11 +195,11 @@ export function DecisionPanel({
                 <button
                   type="button"
                   onClick={() => onDecide("reject", null, reason)}
-                  className="w-full rounded-[4px] border border-line bg-raised px-3 py-2 text-left hover:border-line-strong"
+                  className="w-full rounded-[2px] border border-line bg-raised px-3 py-2 text-left hover:border-line-strong"
                 >
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="text-[13px] text-text">{reason.label}</span>
-                    <kbd className="font-mono text-[11px] text-muted">{reason.key}</kbd>
+                    <kbd className="keycap">{reason.key}</kbd>
                   </span>
                   {/* Rejecting is a decision, so it states its class before
                       the commit too — silencing a camera is not free. */}

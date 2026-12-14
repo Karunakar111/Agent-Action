@@ -81,11 +81,11 @@ function Entry({
           <button
             type="button"
             onClick={onCorrect}
-            className="rounded-[4px] border border-line-strong bg-raised px-3 py-1.5 text-[13px] text-text hover:border-primary"
+            className="rounded-[2px] border border-line-strong bg-raised px-3 py-1.5 text-[13px] text-text hover:border-primary"
           >
             {open.action}
             {correctKey && (
-              <kbd className="ml-2 font-mono text-[11px] text-muted">{correctKey}</kbd>
+              <kbd className="keycap ml-2">{correctKey}</kbd>
             )}
           </button>
           <p className="flex-1 text-[12px] leading-relaxed text-muted">
@@ -138,7 +138,7 @@ export function ActivityTrail({
     <section aria-label="Activity" className="mx-auto w-full max-w-4xl px-5 py-5">
       <header className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-[17px] font-medium text-text">Activity</h1>
+          <h1 className="font-display text-[28px] leading-none font-semibold tracking-[0.03em] text-text uppercase">Activity</h1>
           <p className="mt-1 text-[13px] text-dim">
             {total} decision{total === 1 ? "" : "s"} recorded across this shift and earlier
             ones.
@@ -148,7 +148,7 @@ export function ActivityTrail({
         <div
           role="group"
           aria-label="Filter activity"
-          className="flex rounded-[4px] border border-line bg-surface p-0.5"
+          className="flex rounded-[2px] border border-line bg-surface p-0.5"
         >
           {(["overrides", "everything", "corrections"] as TrailFilter[]).map((f) => (
             <button
@@ -178,7 +178,7 @@ export function ActivityTrail({
       {shown.length === 0 ? (
         <Empty filter={filter} />
       ) : (
-        <ul className="mt-4 rounded-[6px] border border-line bg-surface">
+        <ul className="mt-4 rounded-[3px] border border-line bg-surface">
           {shown.map((entry) => {
             const open = correctable.get(entry.id);
             const at = keyed.indexOf(entry.id);
@@ -210,7 +210,7 @@ function Empty({ filter }: { filter: TrailFilter }) {
       "When a correctable action is followed by its corrective action, both entries appear here, linked.",
   };
   return (
-    <div className="mt-4 max-w-xl rounded-[6px] border border-line bg-surface px-5 py-6">
+    <div className="mt-4 max-w-xl rounded-[3px] border border-line bg-surface px-5 py-6">
       <p className="text-[14px] text-text">Nothing under {FILTER_LABEL[filter]}.</p>
       <p className="mt-1.5 text-[13px] leading-relaxed text-dim">{copy[filter]}</p>
     </div>
