@@ -1,5 +1,5 @@
 {
-  "_about": "Camera frames shown as evidence. Replace a frame by changing src and capturedAt, then the box (the subject's bounds) and anchor (where the booking annotation attaches), all in percent of the image. scripts/render-cctv.py rewrites box and zone for the simulated frame.",
+  "_about": "Camera frames shown as evidence, one per event. To use a photo: put the file in public/evidence/, set src, width, height and capturedAt, set simulated to false if it is a real frame, then measure box (the subject's bounds) and anchor (where the booking annotation attaches) in percent of the image. While src is null the console draws its fallback still for that camera. See docs/camera-frames.md for the brief.",
   "frames": {
     "evt-2291": {
       "src": "/evidence/dock-03-simulated.jpg",
@@ -37,6 +37,46 @@
           45.86
         ]
       ]
+    },
+    "evt-2292": {
+      "src": null,
+      "width": 1920,
+      "height": 1080,
+      "camera": "GATE-01",
+      "capturedAt": "2026-08-04T14:25:50Z",
+      "simulated": true,
+      "alt": "View from Gate camera 1: a white panel van stopped at the closed entry barrier, nose to the barrier arm.",
+      "box": {
+        "left": 38,
+        "top": 34,
+        "width": 30,
+        "height": 40
+      },
+      "anchor": {
+        "x": 53,
+        "y": 34
+      },
+      "zone": []
+    },
+    "evt-2293": {
+      "src": null,
+      "width": 1920,
+      "height": 1080,
+      "camera": "DOCK-05",
+      "capturedAt": "2026-08-04T14:25:55Z",
+      "simulated": true,
+      "alt": "View from Dock camera 5: a person in a high-visibility vest walking in the marked vehicle lane beside bay 4.",
+      "box": {
+        "left": 47,
+        "top": 30,
+        "width": 8,
+        "height": 38
+      },
+      "anchor": {
+        "x": 51,
+        "y": 30
+      },
+      "zone": []
     }
   }
 }

@@ -331,3 +331,17 @@ test("timeline: decision and execution times follow the review", () => {
   assert.ok(entry.evidence!.retrievedAt! <= entry.at);
   assert.equal(entry.seenAt, zone.lastSeenAt);
 });
+
+test("every case has a camera frame slot whose time matches the case's latest frame", () => {
+  const slots = load("evidence.json").frames as Record<string, { src: string | null; capturedAt: string; box: { left: number; top: number; width: number; height: number } }>;
+  const raw = load("events.json");
+  const events = (Array.isArray(raw) ? raw : raw.events) as { id: string; lastSeenAt: string }[];
+  assert.ok(events.length >= 3);
+  for (const ev of events) {
+    const f = slots[ev.id];
+    assert.ok(f, `no frame slot for ${ev.id}`);
+    assert.equal(f.capturedAt, ev.lastSeenAt, `${ev.id} frame time`);
+    const b = f.box;
+    assert.ok(b.left >= 0 && b.top >= 0 && b.left + b.width <= 100 && b.top + b.height <= 100, `${ev.id} box inside the image`);
+  }
+});

@@ -6,8 +6,15 @@ import type { EvidenceFrame } from "./types";
  * image, frame time, subject bounds and annotation anchor. Swap the
  * simulated frame for a new one by editing that file only.
  */
-const FRAMES = evidence.frames as Record<string, EvidenceFrame>;
+const FRAMES = evidence.frames as unknown as Record<string, EvidenceFrame>;
 
-export function frameFor(eventId: string): EvidenceFrame | null {
-  return FRAMES[eventId] ?? null;
+/** A frame with an image, ready to show. Slots still waiting for one return null. */
+export function frameFor(eventId: string): (EvidenceFrame & { src: string }) | null {
+  const f = FRAMES[eventId];
+  return f && f.src ? (f as EvidenceFrame & { src: string }) : null;
+}
+
+/** Every frame slot, filled or not, for the replacement brief and checks. */
+export function frameSlots(): Record<string, EvidenceFrame> {
+  return FRAMES;
 }

@@ -125,7 +125,7 @@ export function Story({ initial = "open" }: { initial?: "open" | "evidence" }) {
 function Freshness({ g }: { g: Guided }) {
   const [open, setOpen] = useState(false);
   const e = g.event;
-  const age = (Date.parse(g.now) - Date.parse(e.lastSeenAt)) / 1000;
+  const age = Math.floor((Date.parse(g.now) - Date.parse(e.lastSeenAt)) / 1000);
   const stale = g.presence.status !== "present";
   const d = g.decision?.entry;
   const rows: [string, string][] = [

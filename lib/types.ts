@@ -168,7 +168,8 @@ export interface DockSchedule {
 
 /** A camera frame shown as evidence. See data/evidence.json. */
 export interface EvidenceFrame {
-  src: string;
+  /** Null until an image is supplied; the console then draws its fallback still. */
+  src: string | null;
   width: number;
   height: number;
   camera: string;

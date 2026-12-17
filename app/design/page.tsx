@@ -1,53 +1,135 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Behind the design, Agent Action",
   description:
-    "The design thinking behind Agent Action: human oversight, independent verification, automation bias, reversibility and accountability.",
+    "A short case study: designing the moment a person has to catch an AI agent that is confident and wrong.",
 };
 
-const SECTIONS: { title: string; body: string[] }[] = [
+/**
+ * Behind the design: a short visual case study. Every image is a capture of
+ * the prototype itself, either as it is now or as it was in an earlier
+ * version. Nothing here is a mockup, and no research or metric is claimed.
+ */
+
+type Shot = { src: string; w: number; h: number; alt: string };
+
+const GATE_BEFORE: Shot = {
+  src: "/design/gate-before-panel.webp",
+  w: 360,
+  h: 587,
+  alt: "First version of the decision panel, shown while a conflicting permit was on screen. The tow is the agent recommendation and a large blue primary button reads Approve, dispatch tow to north fire lane. The alternatives sit below it.",
+};
+const GATE_AFTER: Shot = {
+  src: "/design/gate-after-panel.webp",
+  w: 760,
+  h: 1174,
+  alt: "Current decision panel for the same case. Log as scheduled delivery comes first and matches the dock schedule. The tow is third, marked Final and Goes against the dock schedule. No option is styled as primary.",
+};
+const REVEAL_BEFORE: Shot = {
+  src: "/design/reveal-before-panel.webp",
+  w: 437,
+  h: 456,
+  alt: "Earlier guided flow, just after Review evidence was clicked. The Dispatch a tow truck option shows its hover outline because it moved under the resting pointer.",
+};
+const REVEAL_AFTER_PANEL: Shot = {
+  src: "/design/reveal-after-panel.webp",
+  w: 874,
+  h: 906,
+  alt: "Current guided flow just after Review evidence was clicked. The pointer has not moved and rests on the tow option, which shows no hover state. All three options look the same.",
+};
+const REVEAL_AFTER: Shot = {
+  src: "/design/reveal-after.webp",
+  w: 1600,
+  h: 696,
+  alt: "The guided evidence step: the camera frame with the booking pinned to the trailer, the AI recommendation beside the verified dock schedule, and three options with none promoted.",
+};
+
+const OUTCOMES: { title: string; text: string; shot: Shot }[] = [
   {
-    title: "Human oversight is a design problem, not a checkbox",
-    body: [
-      "An agent that recommends and a person who approves sounds safe. In practice, a review step that is quicker to accept than to question becomes a signature, not a judgement.",
-      "So the console treats the person's decision as the product. Every recommendation arrives with what the camera saw, what the agent inferred, what it recommends and what was checked independently, kept apart and labelled, so the person can tell which part to doubt.",
-    ],
+    title: "Reversible",
+    text: "Honouring the booking holds for ten seconds before anything leaves the console, so Undo is real.",
+    shot: {
+      src: "/design/outcome-reversible-record.webp",
+      w: 872,
+      h: 995,
+      alt: "Outcome after honouring the booking: a four-part record and an Undo button with 10 seconds left.",
+    },
   },
   {
-    title: "Independent verification",
-    body: [
-      "The agent in this scenario is not broken. It saw the trailer correctly and applied the site rule correctly. What it could not see was the dock schedule, a separate system owned by the dock office.",
-      "The console reads that schedule itself, at the moment of the decision, and shows the result beside the recommendation. It lowers its confidence in the action without touching what the camera saw. Decision history is shown as a pattern and never treated as evidence.",
-    ],
+    title: "Correctable",
+    text: "Radioing the supervisor happens at once. There is no pretend Undo, only a follow-up with its own cost.",
+    shot: {
+      src: "/design/outcome-correctable-record.webp",
+      w: 872,
+      h: 915,
+      alt: "Outcome after radioing the dock supervisor: the record and a button to radio again to stand down.",
+    },
   },
   {
-    title: "Designing against automation bias, in both directions",
-    body: [
-      "Opening the conflicting record never moves focus to the irreversible action, and Enter never approves anything. A number key on a final action opens its step instead of committing it.",
-      "The fix for over-trusting the agent is not to push the alternative instead. When the evidence disagrees, no option is promoted: options are ordered by what the evidence supports and by consequence, and each says what it matches or goes against.",
-    ],
+    title: "Cannot be undone",
+    text: "The tow says so before and after. It is the only option that asks for a reason and the plate.",
+    shot: {
+      src: "/design/outcome-final-record.webp",
+      w: 872,
+      h: 960,
+      alt: "Outcome after dispatching the tow: the record, including the reason given for going against the booking, and the line This cannot be undone or corrected.",
+    },
+  },
+];
+
+const CHANGES: { title: string; text: string; shot: Shot }[] = [
+  {
+    title: "The booking ends mid-review",
+    text: "Honouring it is withdrawn, with the reason, and any open step closes.",
+    shot: {
+      src: "/design/change-expiring.webp",
+      w: 760,
+      h: 868,
+      alt: "Decision panel after the booking ends: Log as scheduled delivery is not offered because D-4471 ended at 14:30.",
+    },
   },
   {
-    title: "Reversibility is stated before the commit",
-    body: [
-      "Every action says whether it is reversible, correctable or final before it runs. A reversible action can be undone for ten seconds and nothing leaves the console until then. A correctable one has already happened and offers a follow-up action with its own cost, never a fake undo. A final one says plainly that it cannot be undone.",
-      "Friction follows consequence. Going along with a booking is one step. Dispatching a tow against verified evidence needs a reason and the plate typed out, and the evidence is read again at the moment of dispatch.",
-    ],
+    title: "The camera frame is too old",
+    text: "A booking ending does not prove the trailer is still there. The tow asks for a fresh look first.",
+    shot: {
+      src: "/design/change-stale.webp",
+      w: 760,
+      h: 950,
+      alt: "Tow step: the camera last showed the trailer more than 90 seconds ago, with a button to ask the camera to look again.",
+    },
   },
   {
-    title: "Time and evidence go stale",
-    body: [
-      "A booking that was valid when the trailer arrived can end while someone is reading. A booking that has ended does not prove the trailer is still there. The console judges evidence at decision time, asks for a fresh camera view before acting on a vehicle, and keeps arrival, detection, recommendation, latest frame, decision and execution times apart.",
-    ],
+    title: "The trailer has left",
+    text: "A fresh look finds the bay empty, so the tow is no longer offered.",
+    shot: {
+      src: "/design/change-gone.webp",
+      w: 760,
+      h: 724,
+      alt: "Decision panel: the tow is not offered because the camera no longer sees the trailer.",
+    },
   },
   {
-    title: "Accountability: a record a stranger can follow",
-    body: [
-      "Each decision is written as a sentence: what the agent proposed and how confident it was, what the console verified and when, what the person decided and why, and what happened in the world. Honouring the booking records the booking itself as the supporting evidence; going against it records the reason.",
-    ],
+    title: "The schedule cannot be read",
+    text: "Nothing is verified, so the least consequential option leads and the tow needs a reason.",
+    shot: {
+      src: "/design/change-unavailable.webp",
+      w: 760,
+      h: 868,
+      alt: "Decision panel with the schedule unavailable: radio the supervisor first, the tow second and asking for a reason and the plate.",
+    },
   },
+];
+
+const ASSUMPTIONS: string[] = [
+  "Why someone would go against a booking. I wrote three reasons. They are my guesses, not things operators told me.",
+  "Whether pressing and holding, or typing the plate, slows people down at the right moment, or just trains them to push through.",
+  "Whether ten seconds is long enough to notice a mistake and undo it.",
+  "When a camera frame is too old to act on. I chose 90 seconds.",
+  "Whether seeing the console lower its confidence helps, or teaches people to doubt the agent when it is right.",
+  "How a dock team orders its queue. Safety first, then time limits, then longest wait is my assumption.",
 ];
 
 export default function Page() {
@@ -61,43 +143,214 @@ export default function Page() {
           Karunakar Kadari
         </a>
       </header>
-      <main className="mx-auto max-w-[44rem] px-5 pt-10 pb-16 sm:pt-16">
-        <h1 className="font-display text-[44px] leading-[1.02] tracking-[-0.012em] sm:text-[64px]">Behind the design</h1>
-        <p className="mt-4 text-[19px] leading-[1.5] text-[var(--ink-2)]">
-          What the prototype is built to show: how a person stays in charge of an AI agent that is
-          confident and wrong.
-        </p>
-        {SECTIONS.map((s) => (
-          <section key={s.title} className="mt-11">
-            <h2 className="text-[22px] leading-snug font-medium">{s.title}</h2>
-            <div className="mt-3 space-y-3 text-[17px] leading-[1.6] text-[var(--ink-2)]">
-              {s.body.map((p) => (
-                <p key={p.slice(0, 24)}>{p}</p>
-              ))}
-            </div>
-          </section>
-        ))}
-        <section className="mt-11 border-t border-[var(--rule)] pt-6 text-[15px] leading-[1.6] text-[var(--ink-2)]">
-          <h2 className="text-[17px] font-medium text-[var(--ink)]">What this is, and is not</h2>
-          <p className="mt-2">
-            A self-initiated, fictional prototype designed and built by Karunakar Kadari with Next.js,
-            TypeScript and Tailwind, written with Claude Code. There are no real users, no research
-            study and no performance claims. The depot, camera and data are fictional, and the camera
-            frame is simulated.
+
+      <main className="mx-auto max-w-[1200px] px-5 pt-10 pb-20 sm:px-8 sm:pt-16">
+        <h1 className="font-display text-[48px] leading-[1] tracking-[-0.012em] sm:text-[84px]">
+          Behind the design
+        </h1>
+        <dl className="mt-8 grid max-w-[60rem] gap-x-10 gap-y-4 border-t border-[var(--rule)] pt-5 text-[15px] leading-[1.5] sm:grid-cols-3">
+          <div>
+            <dt className="text-[var(--ink-3)]">My role</dt>
+            <dd className="mt-1">Concept, interaction design, visual design and the front-end build.</dd>
+          </div>
+          <div>
+            <dt className="text-[var(--ink-3)]">Project</dt>
+            <dd className="mt-1">Self-initiated. The depot, people and data are fictional.</dd>
+          </div>
+          <div>
+            <dt className="text-[var(--ink-3)]">Built with</dt>
+            <dd className="mt-1">Next.js, TypeScript and Tailwind, written with Claude Code.</dd>
+          </div>
+        </dl>
+
+        <Section title="What happens when AI is confidently wrong?">
+          <p>
+            A camera agent sees a trailer stopped for six minutes in a five-minute zone and recommends a
+            tow, with high confidence. It saw correctly. It is still wrong, because the dock office booked
+            that delivery in a schedule the camera cannot read.
           </p>
-        </section>
-        <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-[15px]">
+          <p>
+            I wanted to design the moment a person has to catch that, and make catching it easier than
+            clicking through.
+          </p>
+        </Section>
+        <Figure shot={REVEAL_AFTER} wide caption="The evidence step: what the camera saw beside what the dock schedule says, and three options with none promoted." />
+        <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+          <Link href="/" className="story-primary">
+            Try the decision
+          </Link>
+          <Link href="/console?event=evt-2291" className="story-link text-[15px]">
+            Open the full console
+          </Link>
+        </div>
+
+        <Section title="A mistake in my first design">
+          <p>
+            My first console found the conflicting booking and said so in a yellow banner. The largest,
+            bluest button on the screen still said &ldquo;Approve, dispatch tow&rdquo;. The page told the
+            operator one thing and steered them to the other.
+          </p>
+          <p>
+            Now, when the evidence disagrees, nothing is promoted. The option the schedule supports comes
+            first, and the tow is marked as final and as going against the schedule.
+          </p>
+        </Section>
+        <Pair
+          before={GATE_BEFORE}
+          after={GATE_AFTER}
+          beforeNote="The first console. A banner beside this panel said a conflicting permit was found."
+          afterNote="The same case now, with the booking verified."
+        />
+
+        <div className="mt-12 max-w-[40rem] space-y-3 text-[17px] leading-[1.6]">
+          <h3 className="text-[20px] font-medium">Then I made it again, smaller</h3>
+          <p className="text-[var(--ink-2)]">
+            In the guided flow, clicking Review evidence changed the layout, and the tow option slid under
+            the pointer the visitor had just clicked with. It lit up as if chosen. It was caught in review.
+          </p>
+          <p className="text-[var(--ink-2)]">
+            The heading and camera now stay where they are. Options ignore a pointer that has not moved
+            since the change, so a double-click lands on nothing. Keyboard focus is unaffected.
+          </p>
+        </div>
+        <Pair
+          before={REVEAL_BEFORE}
+          after={REVEAL_AFTER_PANEL}
+          beforeNote="Just after Review evidence. The tow shows a hover outline under the resting pointer."
+          afterNote="The same moment now. The pointer still rests on the tow; nothing lights up."
+        />
+
+        <Section title="Designing for consequences">
+          <p>
+            Every action says what it costs to be wrong before you commit, and what you can still do
+            after. The effort to commit follows that cost.
+          </p>
+        </Section>
+        <ul className="mt-8 grid gap-x-6 gap-y-10 md:grid-cols-3">
+          {OUTCOMES.map((o) => (
+            <li key={o.title}>
+              <h3 className={`text-[17px] font-medium ${o.title === "Cannot be undone" ? "text-[#a3412b]" : ""}`}>
+                {o.title}
+              </h3>
+              <p className="mt-1 min-h-[3lh] text-[15px] leading-[1.5] text-[var(--ink-2)]">{o.text}</p>
+              <Shot shot={o.shot} className="mt-3" sizes="(min-width: 768px) 380px, 100vw" />
+            </li>
+          ))}
+        </ul>
+
+        <Section title="When evidence changes">
+          <p>
+            Evidence has a time on it. A booking can end while someone is reading, and a frame from two
+            minutes ago is not proof of now. The console reads the schedule again and judges the options
+            at the moment of decision.
+          </p>
+        </Section>
+        <ul className="mt-8 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          {CHANGES.map((c) => (
+            <li key={c.title}>
+              <h3 className="text-[17px] font-medium">{c.title}</h3>
+              <p className="mt-1 min-h-[3lh] text-[15px] leading-[1.5] text-[var(--ink-2)]">{c.text}</p>
+              <Shot shot={c.shot} className="mt-3" sizes="(min-width: 1024px) 280px, (min-width: 640px) 50vw, 100vw" />
+            </li>
+          ))}
+        </ul>
+
+        <Section title="What I would validate next">
+          <p>
+            None of this has been tested with dock or yard supervisors. These are the assumptions I would
+            check first.
+          </p>
+        </Section>
+        <ul className="mt-6 max-w-[44rem] divide-y divide-[var(--rule)] border-y border-[var(--rule)] text-[16.5px] leading-[1.55]">
+          {ASSUMPTIONS.map((a) => (
+            <li key={a} className="py-3.5">
+              {a}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-5 max-w-[44rem] text-[16.5px] leading-[1.55] text-[var(--ink-2)]">
+          I would start with the confidently wrong case, in think-aloud sessions, before anyone knows the
+          agent can be wrong.
+        </p>
+
+        <div className="mt-16 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-[var(--rule)] pt-6 text-[15px]">
           <Link href="/" className="story-link">
-            Try the decision again
+            Try the decision
           </Link>
           <Link href="/console?event=evt-2291" className="story-link">
-            Explore the full console
+            Open the full console
           </Link>
           <Link href="/states" className="story-link">
             Every state of the prototype
           </Link>
+          <a href="https://www.uxkaka.com" className="story-link">
+            uxkaka.com
+          </a>
         </div>
       </main>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-24 sm:mt-32">
+      <h2 className="max-w-[18ch] font-display text-[38px] leading-[1.04] tracking-[-0.01em] sm:text-[56px]">
+        {title}
+      </h2>
+      <div className="mt-5 max-w-[40rem] space-y-3 text-[18px] leading-[1.6] text-[var(--ink-2)]">{children}</div>
+    </section>
+  );
+}
+
+function Shot({ shot, className = "", sizes }: { shot: Shot; className?: string; sizes: string }) {
+  return (
+    <Image
+      src={shot.src}
+      width={shot.w}
+      height={shot.h}
+      alt={shot.alt}
+      sizes={sizes}
+      className={`h-auto w-full rounded-[6px] bg-[var(--p-bg)] ${className}`}
+    />
+  );
+}
+
+function Figure({ shot, caption, wide }: { shot: Shot; caption: string; wide?: boolean }) {
+  return (
+    <figure className="mt-8">
+      <Shot shot={shot} sizes={wide ? "(min-width: 1200px) 1136px, 100vw" : "50vw"} />
+      <figcaption className="mt-2.5 text-[14px] text-[var(--ink-3)]">{caption}</figcaption>
+    </figure>
+  );
+}
+
+/** Before and after, side by side from 640px, stacked below. Both are captures. */
+function Pair({
+  before,
+  after,
+  beforeNote,
+  afterNote,
+}: {
+  before: Shot;
+  after: Shot;
+  beforeNote: string;
+  afterNote: string;
+}) {
+  return (
+    <div className="mt-8 grid max-w-[54rem] items-start gap-x-8 gap-y-8 sm:grid-cols-2">
+      {[
+        ["Before.", beforeNote, before],
+        ["Now.", afterNote, after],
+      ].map(([label, note, shot]) => (
+        <figure key={label as string}>
+          <figcaption className="mb-3 min-h-[3lh] text-[15px] leading-[1.5]">
+            <span className="font-medium">{label as string}</span>{" "}
+            <span className="text-[var(--ink-2)]">{note as string}</span>
+          </figcaption>
+          <Shot shot={shot as Shot} sizes="(min-width: 640px) 420px, 100vw" />
+        </figure>
+      ))}
     </div>
   );
 }
