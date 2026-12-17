@@ -89,9 +89,7 @@ export function DecisionPanel({
       className="flex min-h-0 flex-col overflow-y-auto border-t border-line bg-surface xl:border-t-0"
     >
       <div className="border-b border-line px-4 py-3.5">
-        <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
-          Your decision
-        </h2>
+        <h2 className="text-[14px] font-medium text-text">Your decision</h2>
         <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
           {check.verification.status === "checking"
             ? "Reading the dock schedule. Final actions wait until it is read."

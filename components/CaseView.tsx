@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CameraStill } from "./CameraStill";
 import { DecisionPanel } from "./DecisionPanel";
-import { useConsole, typing } from "./ConsoleProvider";
+import { useConsole } from "./ConsoleProvider";
+import { useCaseControls } from "./useCaseControls";
 import { BAND_WORDS, BandChip, Chip, DemotedChip } from "./StatusChip";
-import type { OptionView } from "@/lib/console";
 import { formatClock, formatClockSeconds, formatDay, formatDuration, formatWait } from "@/lib/time";
 import { sentenceOf } from "@/lib/trail";
 import type { CrossCheck, TriageEvent, Verification } from "@/lib/types";
@@ -40,10 +40,8 @@ export function CaseView({
     lookAgain,
     now,
     notice,
-    decide,
     recheck,
     reportCamera,
-    settling,
     focusRequest,
     shortcuts,
   } = useConsole();
@@ -51,9 +49,8 @@ export function CaseView({
   // How much reasoning stands without a click is set once, when the case
   // opens. If the evidence changes later, what the operator expanded stays.
   const [reasoningLead] = useState(check.actionBand === "clear" ? 1 : 99);
-  const [rejectOpen, setRejectOpen] = useState(openReject);
-  const [confirmFor, setConfirmFor] = useState<string | null>(openConfirm);
-  const [retrying, setRetrying] = useState(false);
+  const controls = useCaseControls({ event, check, reasoningFailed, openReject, openConfirm });
+  const { rejectOpen, confirmFor, retrying, retryReasoning, commit, pick } = controls;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
 
@@ -65,88 +62,9 @@ export function CaseView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // If the evidence changed under an open confirmation, close it: the
-  // operator agreed to something that no longer describes the situation.
-  const status = check.verification.status;
-  const statusRef = useRef(status);
-  useEffect(() => {
-    if (statusRef.current !== status && statusRef.current !== "checking") setConfirmFor(null);
-    statusRef.current = status;
-  }, [status]);
-
   useEffect(() => {
     if (notice) noticeRef.current?.focus();
   }, [notice]);
-
-  const retryReasoning = useCallback(() => {
-    setRetrying(true);
-    // Stubbed: /api/triage returns the same static lines. See route.ts.
-    setTimeout(() => setRetrying(false), 900);
-  }, []);
-
-  const commit = useCallback(
-    (o: OptionView, againstReason?: string) => {
-      const result = decide(o.isProposal ? "approve" : "override", o.action, undefined, againstReason);
-      if (!result.ok) setConfirmFor(null);
-    },
-    [decide],
-  );
-
-  /** A number key or a click on an option. Never commits a final action. */
-  const pick = useCallback(
-    (o: OptionView) => {
-      if (o.isProposal && reasoningFailed) return retryReasoning();
-      if (o.friction === "direct") return commit(o);
-      setRejectOpen(false);
-      setConfirmFor(o.action.id);
-    },
-    [commit, reasoningFailed, retryReasoning],
-  );
-
-  useEffect(() => {
-    if (!shortcuts || !options) return;
-    function onKey(e: KeyboardEvent) {
-      if (typing(e.target)) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      // A held-down key repeats. A repeat is never a decision.
-      if (e.repeat) return;
-      // Enter belongs to whatever is focused and nothing else. It never
-      // approves from here.
-      if (e.key === "Enter") return;
-
-      if (rejectOpen) {
-        const reason = event.rejectReasons.find((r) => r.key === e.key.toLowerCase());
-        if (reason) {
-          e.preventDefault();
-          if (!settling()) decide("reject", null, reason);
-          return;
-        }
-        if (e.key === "Escape") {
-          e.preventDefault();
-          setRejectOpen(false);
-          return;
-        }
-      }
-      if (confirmFor) return; // the confirmation step owns the keyboard
-
-      if (e.key === "0") {
-        e.preventDefault();
-        setRejectOpen(true);
-        return;
-      }
-      if (/^[1-9]$/.test(e.key)) {
-        const o = options!.shown.find((x) => x.n === Number(e.key));
-        if (!o) return;
-        e.preventDefault();
-        // Just after a commit the queue has moved on. A second press meant
-        // for the last case must not land on this one.
-        if (settling()) return;
-        pick(o);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [confirmFor, decide, event, options, pick, rejectOpen, settling, shortcuts]);
 
   if (!options) return null;
 
@@ -267,14 +185,11 @@ export function CaseView({
         presence={presence}
         onLook={lookAgain}
         onPick={pick}
-        onCloseConfirm={() => setConfirmFor(null)}
+        onCloseConfirm={controls.closeConfirm}
         onCommit={commit}
-        onOpenReject={() => {
-          setConfirmFor(null);
-          setRejectOpen(true);
-        }}
-        onCloseReject={() => setRejectOpen(false)}
-        onReject={(reason) => decide("reject", null, reason)}
+        onOpenReject={controls.openReject}
+        onCloseReject={controls.closeReject}
+        onReject={controls.reject}
       />
     </div>
   );

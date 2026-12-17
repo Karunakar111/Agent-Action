@@ -705,7 +705,11 @@ export function ConsoleProvider({
     setShortcuts,
   };
 
-  const chrome = pathname !== "/";
+  // The project page and the visual explorations bring their own chrome.
+  // The exploration consoles still need the undo and correction strips.
+  const explore = pathname.startsWith("/explore");
+  const chrome = pathname !== "/" && !explore;
+  const strips = chrome || /^\/explore\/[abc]\/console/.test(pathname);
 
   return (
     <Ctx.Provider value={value}>
@@ -718,7 +722,7 @@ export function ConsoleProvider({
         </a>
       )}
       {chrome && <AppHeader />}
-      {!chrome ? null : strip?.kind === "correctable" ? (
+      {!strips ? null : strip?.kind === "correctable" ? (
         <CorrectionOffer
           entry={strip.entry}
           where={strip.where}

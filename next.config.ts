@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  // Keep the development badge out of review screenshots.
+  devIndicators: false,
 };
 
 export default nextConfig;

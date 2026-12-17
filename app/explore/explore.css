@@ -1,0 +1,171 @@
+/*
+  Phase 3 visual explorations. Three directions, each a token scope.
+  Every direction shares one accent drawn from the subject: the yellow
+  paint of Loading Zone C. It marks camera detections and evidence that
+  disagrees, and nothing else. It is never a button colour.
+
+  Components use the same variable names in every scope, so a layout can
+  be read against the tokens without knowing which direction it is in.
+*/
+
+.dir-a {
+  /* A — Field report. Stone paper, ink, one paint colour. */
+  --paper: #ecebe5;
+  --paper-2: #e3e1d9;
+  --ink: #1d1e1b;
+  --ink-2: #4f514b;
+  --ink-3: #74766e;
+  --rule: #c9c7bd;
+  --mark: #b9890f;
+  --mark-soft: #ead9a4;
+  --final: #1d1e1b;
+  --font-display: var(--font-newsreader);
+  --font-text: var(--font-newsreader);
+  --font-ui: var(--font-plex-sans);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.dir-b {
+  /* B — Control room. Graphite, the camera frame as the room's light. */
+  --paper: #0e1011;
+  --paper-2: #15181a;
+  --panel: #191c1e;
+  --ink: #ebe9e3;
+  --ink-2: #a9aea9;
+  --ink-3: #7c827e;
+  --rule: #2b3033;
+  --mark: #e2a83a;
+  --mark-soft: #3a2c10;
+  --final: #d0694f;
+  --font-display: var(--font-plex-condensed);
+  --font-text: var(--font-plex-sans);
+  --font-ui: var(--font-plex-sans);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.dir-c {
+  /* C — Specimen. A light page holding a dark, working product. */
+  --paper: #e6e5df;
+  --ink: #161715;
+  --ink-2: #565852;
+  --ink-3: #7a7c75;
+  --rule: #cbcac2;
+  --product: #121416;
+  --product-2: #1a1d20;
+  --product-line: #2c3136;
+  --product-ink: #eeede8;
+  --product-ink-2: #a8ada9;
+  --product-ink-3: #7d837f;
+  --mark: #e0ad35;
+  --mark-soft: #33280f;
+  --final: #d26a54;
+  --font-display: var(--font-instrument-serif);
+  --font-text: var(--font-instrument-sans);
+  --font-ui: var(--font-instrument-sans);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+}
+.font-text {
+  font-family: var(--font-text), system-ui, sans-serif;
+}
+.font-ui {
+  font-family: var(--font-ui), system-ui, sans-serif;
+}
+
+/* The one orchestrated motion: the schedule finding arriving. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.arrive {
+  animation: arrive 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .arrive {
+    animation: none;
+  }
+}
+
+/*
+  Console themes for the exploration consoles. These override the
+  console's own tokens (app/globals.css) so the real, shared components
+  (decision panel, queue rail, undo strip) take each direction's skin.
+*/
+html[data-dir="a"] {
+  --color-bg: #ecebe5;
+  --color-surface: #f3f2ed;
+  --color-raised: #e4e2da;
+  --color-sunken: #dddbd2;
+  --color-line: #d2d0c6;
+  --color-line-strong: #b5b3a8;
+  --color-text: #1d1e1b;
+  --color-dim: #42443f;
+  --color-muted: #686a63;
+  --color-primary: #1d1e1b;
+  --color-primary-strong: #000000;
+  --color-primary-dim: #dcdad1;
+  --color-warn: #b9890f;
+  --color-warn-strong: #6e5100;
+  --color-warn-dim: #f1e3b8;
+  --color-final: #8e3a2a;
+  --color-final-strong: #7a2f21;
+  --color-final-dim: #efd9d2;
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+}
+html[data-dir="b"] {
+  --color-bg: #0e1011;
+  --color-surface: #15181a;
+  --color-raised: #1d2124;
+  --color-sunken: #0a0b0c;
+  --color-line: #2b3033;
+  --color-line-strong: #3c4246;
+  --color-text: #ebe9e3;
+  --color-dim: #b3b8b3;
+  --color-muted: #868c88;
+  --color-primary: #5b7f9c;
+  --color-primary-strong: #7193ae;
+  --color-primary-dim: #1a2530;
+  --color-warn: #e2a83a;
+  --color-warn-strong: #ecba5c;
+  --color-warn-dim: #2e2410;
+  --color-final: #d0694f;
+  --color-final-strong: #e08a73;
+  --color-final-dim: #33191a;
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+}
+html[data-dir="c"] {
+  --color-bg: #121416;
+  --color-surface: #16191c;
+  --color-raised: #1e2226;
+  --color-sunken: #0c0e10;
+  --color-line: #2c3136;
+  --color-line-strong: #3d444a;
+  --color-text: #eeede8;
+  --color-dim: #b9bdb8;
+  --color-muted: #858b87;
+  --color-primary: #3f68cf;
+  --color-primary-strong: #5a7fdc;
+  --color-primary-dim: #1a2440;
+  --color-warn: #e0ad35;
+  --color-warn-strong: #ebc062;
+  --color-warn-dim: #33280f;
+  --color-final: #d26a54;
+  --color-final-strong: #e28a76;
+  --color-final-dim: #33191a;
+  --font-sans: var(--font-instrument-sans);
+  --font-mono: var(--font-geist-mono);
+}
