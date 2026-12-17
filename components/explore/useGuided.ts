@@ -144,6 +144,7 @@ export function useTowStep(plate: string) {
   return { reason, setReason, typed, setTyped, ready };
 }
 
+/** PROTOTYPE ASSUMPTION: the same unresearched reasons as the console (DecisionPanel). */
 export const AGAINST_REASONS = [
   "The vehicle is not the one in the booking",
   "The dock office cancelled the booking",

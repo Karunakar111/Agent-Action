@@ -32,7 +32,11 @@ function costSentence(o: OptionView, now: string): string {
   return `Cannot be undone or corrected.${lands}`;
 }
 
-/** Why someone would go ahead anyway. Asked before, written to the log. */
+/**
+ * Why someone would go ahead anyway. Asked before, written to the log.
+ * PROTOTYPE ASSUMPTION: these reasons are a best guess at dock operations,
+ * not drawn from research with operators. Check them before relying on them.
+ */
 function againstReasons(check: CrossCheck): string[] {
   return check.verification.status === "unavailable"
     ? ["The dock office says nothing is booked", "It is blocking something that cannot wait"]
