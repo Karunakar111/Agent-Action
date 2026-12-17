@@ -1,93 +1,119 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CameraStill } from "./CameraStill";
 import { DecisionPanel } from "./DecisionPanel";
-import { BandChip, Chip, DemotedChip } from "./StatusChip";
-import { formatClock, formatDay } from "@/lib/events";
-import { waitingFor } from "@/lib/site";
+import { useConsole, typing } from "./ConsoleProvider";
+import { BAND_WORDS, BandChip, Chip, DemotedChip } from "./StatusChip";
+import type { OptionView } from "@/lib/console";
+import { formatClock, formatClockSeconds, formatDay, formatDuration, formatWait } from "@/lib/time";
 import { sentenceOf } from "@/lib/trail";
-import {
-  bandsDisagree,
-  requiresGate,
-  type Action,
-  type ConfidenceBand,
-  type CrossCheck,
-  type Decision,
-  type RejectReason,
-  type TriageEvent,
-} from "@/lib/types";
-
-const BAND_COPY: Record<ConfidenceBand, string> = {
-  clear: "Clear",
-  check: "Worth a check",
-  review: "Needs review",
-};
+import type { CrossCheck, TriageEvent, Verification } from "@/lib/types";
 
 /**
  * One case, as a workspace.
  *
- * Evidence scrolls on the left; the decision panel is a sibling column, not
- * a footer, so what the operator is about to do is always in view beside
- * what they are reading. On narrower screens the panel drops underneath.
- *
- * All decision logic, gating and keyboard handling is unchanged from the
- * single-card layout — this is a re-housing, not a rewrite of behaviour.
+ * Four kinds of statement, kept apart and labelled: what the camera saw
+ * (observed), what the agent made of it (inferred), what the agent wants
+ * done (recommended), and what the console checked in a system the agent
+ * cannot reach (verified). Decision history sits after them, marked as
+ * history: it shows a pattern and is never evidence.
  */
 export function CaseView({
   event,
   check,
   reasoningFailed = false,
-  openRecord = false,
   openReject = false,
-  onDecide,
+  openConfirm = null,
 }: {
   event: TriageEvent;
   check: CrossCheck;
   reasoningFailed?: boolean;
-  /** Start with the gate already passed — see /states. */
-  openRecord?: boolean;
-  /** Start with the reject reasons showing — see /states. */
+  /** Start with the reject reasons showing. See /states. */
   openReject?: boolean;
-  onDecide: (decision: Decision, action: Action | null, reason?: RejectReason) => void;
+  /** Start with this option's confirmation step open. See /states. */
+  openConfirm?: string | null;
 }) {
-  const [recordOpen, setRecordOpen] = useState(openRecord);
-  const [reasoningOpen, setReasoningOpen] = useState(check.actionBand === "check");
+  const {
+    options,
+    now,
+    notice,
+    decide,
+    recheck,
+    reportCamera,
+    settling,
+    focusRequest,
+    shortcuts,
+  } = useConsole();
+  const [reasoningOpen, setReasoningOpen] = useState(check.actionBand !== "clear");
   const [rejectOpen, setRejectOpen] = useState(openReject);
+  const [confirmFor, setConfirmFor] = useState<string | null>(openConfirm);
   const [retrying, setRetrying] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
 
-  const gated = requiresGate(check, event.proposal);
-  const blocked = reasoningFailed;
-  const armed = !gated || recordOpen;
+  // After a decision the case the operator was in has gone. Focus moves to
+  // the one that replaced it, never to an action inside it.
+  useEffect(() => {
+    if (focusRequest > 0) headingRef.current?.focus();
+    // Only on mount: each case is keyed by its id.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // If the evidence changed under an open confirmation, close it: the
+  // operator agreed to something that no longer describes the situation.
+  const status = check.verification.status;
+  const statusRef = useRef(status);
+  useEffect(() => {
+    if (statusRef.current !== status && statusRef.current !== "checking") setConfirmFor(null);
+    statusRef.current = status;
+  }, [status]);
+
+  useEffect(() => {
+    if (notice) noticeRef.current?.focus();
+  }, [notice]);
 
   const retryReasoning = useCallback(() => {
     setRetrying(true);
-    // Stubbed — /api/triage returns the same static lines. See route.ts.
+    // Stubbed: /api/triage returns the same static lines. See route.ts.
     setTimeout(() => setRetrying(false), 900);
   }, []);
 
-  /**
-   * One control owns the proposal key. The record opens from the approve
-   * slot and nowhere else — two buttons sharing `1` is the thing most
-   * likely to go wrong at speed.
-   */
-  const pressProposal = useCallback(() => {
-    if (blocked) return retryReasoning();
-    if (!armed) return setRecordOpen(true);
-    onDecide("approve", event.proposal);
-  }, [armed, blocked, event.proposal, onDecide, retryReasoning]);
+  const commit = useCallback(
+    (o: OptionView, againstReason?: string) => {
+      const result = decide(o.isProposal ? "approve" : "override", o.action, undefined, againstReason);
+      if (!result.ok) setConfirmFor(null);
+    },
+    [decide],
+  );
+
+  /** A number key or a click on an option. Never commits a final action. */
+  const pick = useCallback(
+    (o: OptionView) => {
+      if (o.isProposal && reasoningFailed) return retryReasoning();
+      if (o.friction === "direct") return commit(o);
+      setRejectOpen(false);
+      setConfirmFor(o.action.id);
+    },
+    [commit, reasoningFailed, retryReasoning],
+  );
 
   useEffect(() => {
+    if (!shortcuts || !options) return;
     function onKey(e: KeyboardEvent) {
-      const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
+      if (typing(e.target)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // A held-down key repeats. A repeat is never a decision.
+      if (e.repeat) return;
+      // Enter belongs to whatever is focused and nothing else. It never
+      // approves from here.
+      if (e.key === "Enter") return;
 
       if (rejectOpen) {
         const reason = event.rejectReasons.find((r) => r.key === e.key.toLowerCase());
         if (reason) {
           e.preventDefault();
-          onDecide("reject", null, reason);
+          if (!settling()) decide("reject", null, reason);
           return;
         }
         if (e.key === "Escape") {
@@ -96,56 +122,51 @@ export function CaseView({
           return;
         }
       }
+      if (confirmFor) return; // the confirmation step owns the keyboard
 
-      const alt = event.alternatives.find((a) => a.key === e.key);
-      if (alt) {
-        e.preventDefault();
-        onDecide("override", alt);
-        return;
-      }
       if (e.key === "0") {
         e.preventDefault();
         setRejectOpen(true);
         return;
       }
-      if (e.key === event.proposal.key && !armed) {
+      if (/^[1-9]$/.test(e.key)) {
+        const o = options!.shown.find((x) => x.n === Number(e.key));
+        if (!o) return;
         e.preventDefault();
-        pressProposal();
-        return;
-      }
-      /**
-       * Gate key and commit key differ on purpose. When both were `1`, two
-       * fast presses dispatched an irreversible tow with the record never
-       * read — the gate bought a keystroke, not attention.
-       */
-      if (armed && !blocked && (e.key === "Enter" || (!gated && e.key === event.proposal.key))) {
-        e.preventDefault();
-        onDecide("approve", event.proposal);
+        // Just after a commit the queue has moved on. A second press meant
+        // for the last case must not land on this one.
+        if (settling()) return;
+        pick(o);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [armed, blocked, event, gated, onDecide, pressProposal, rejectOpen]);
+  }, [confirmFor, decide, event, options, pick, rejectOpen, settling, shortcuts]);
+
+  if (!options) return null;
 
   return (
-    <div className="grid min-h-0 flex-1 grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_360px] xl:grid-rows-1">
-      {/* Evidence column — the only thing that scrolls. */}
-      <section
-        aria-label="Event evidence"
-        className="flex min-h-0 flex-col xl:border-r xl:border-line"
-      >
-        <CaseHeader event={event} check={check} />
+    <div
+      id="case"
+      tabIndex={-1}
+      className="grid min-h-0 flex-1 grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-1"
+    >
+      <section aria-label="Event evidence" className="flex min-h-0 flex-col xl:border-r xl:border-line">
+        <CaseHeader event={event} check={check} now={now} headingRef={headingRef} />
 
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {check.demoted && check.conflict && (
-            <ConflictPanel
-              check={check}
-              open={recordOpen}
-              onOpen={() => setRecordOpen(true)}
-            />
+          {notice && (
+            <p
+              ref={noticeRef}
+              tabIndex={-1}
+              role="status"
+              className="border-b border-line border-l-2 border-l-warn bg-warn-dim/40 px-5 py-3 text-[14px] leading-relaxed text-text"
+            >
+              {notice}
+            </p>
           )}
 
-          <Block title="Camera evidence">
+          <Block title="What the camera saw" note="Observed">
             <div className="max-w-2xl overflow-hidden rounded-[6px] border border-line-strong bg-sunken p-1">
               <CameraStill
                 frame={event.frame}
@@ -153,86 +174,123 @@ export function CaseView({
                 alt={`Still from ${event.camera}. ${event.detection.summary}, outlined in the frame.`}
               />
             </div>
-            <p className="mt-2.5 text-[13px] text-dim">{event.detection.summary}</p>
-          </Block>
-
-          <Block title="AI assessment">
-            <dl className="space-y-2">
-              <Row label="Detection">
-                <span className="text-text">{BAND_COPY[event.detection.band]}</span>
-                <span className="ml-2 text-dim">{event.detection.note}</span>
-              </Row>
-              {/* Both values stay — detection and action confidence are
-                  separate and are shown when they disagree (agent-ui.md). */}
-              {bandsDisagree(event, check) && (
-                <Row label="Proposed action">
-                  <span className="text-text">{BAND_COPY[check.actionBand]}</span>
-                  {check.demoted && (
-                    <span className="ml-2 text-dim">Demoted by the console.</span>
-                  )}
-                </Row>
-              )}
-              {event.policy && (
-                <Row label="Site policy">
-                  <span className="font-mono text-[12px] text-dim">{event.policy}</span>
-                </Row>
-              )}
-            </dl>
+            <p className="mt-2.5 text-[14px] text-text">{event.detection.summary}</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-dim">
+              {BAND_WORDS[event.detection.band]} confidence in what it saw. {event.detection.note}
+            </p>
           </Block>
 
           <Reasoning
             lines={event.reasoning}
-            lead={check.actionBand === "check" ? 99 : check.actionBand === "review" ? 3 : 1}
-            failed={blocked}
+            lead={check.actionBand === "clear" ? 1 : 99}
+            failed={reasoningFailed}
             retrying={retrying}
             open={reasoningOpen}
             onToggle={() => setReasoningOpen((v) => !v)}
             onRetry={retryReasoning}
           />
 
+          <Block title="What the agent recommends" note="Recommended">
+            <p className="text-[15px] text-text">{event.proposal.label}</p>
+            <dl className="mt-2 space-y-1.5">
+              <Row label="Its confidence">
+                <span className="text-dim">
+                  {BAND_WORDS[event.agentAction.band]}, before the console checked anything.
+                </span>
+              </Row>
+              {check.lowered && (
+                <Row label="After checking">
+                  <span className="text-text">{BAND_WORDS[check.actionBand]}.</span>{" "}
+                  <span className="text-dim">
+                    Lowered because {check.loweredBecause}.
+                  </span>
+                </Row>
+              )}
+              <Row label="Site rule">
+                <span className="text-dim">
+                  <span className="font-mono text-[12px]">{event.policy.id}</span>{" "}
+                  {event.policy.rule}
+                  {event.policy.exception && ` ${event.policy.exception}`}
+                </span>
+              </Row>
+            </dl>
+          </Block>
+
+          <Evidence
+            event={event}
+            v={check.verification}
+            now={now}
+            onRecheck={recheck}
+          />
+
           {check.repeats.length > 0 && (
-            <Block title="Related previous decisions">
-              <ul className="space-y-2">
+            <Block title="Earlier decisions on this vehicle" note="History, not evidence">
+              <p className="text-[12px] leading-relaxed text-muted">
+                A pattern worth knowing. Only the dock schedule can say whether this vehicle may
+                be here now.
+              </p>
+              <ul className="mt-2 space-y-2">
                 {check.repeats.map((entry) => (
                   <li key={entry.id} className="text-[13px] leading-relaxed text-dim">
-                    <span className="font-mono text-[11px] text-muted">
-                      {formatDay(entry.at)}
-                    </span>{" "}
-                    — {sentenceOf(entry)}
+                    <span className="font-mono text-[11px] text-muted">{formatDay(entry.at)}</span>{" "}
+                    {sentenceOf(entry)}
                   </li>
                 ))}
               </ul>
             </Block>
           )}
+
+          <CameraIssue event={event} onReport={reportCamera} />
         </div>
       </section>
 
       <DecisionPanel
         event={event}
-        armed={armed}
-        gated={gated}
-        blocked={blocked}
+        check={check}
+        options={options}
+        now={now}
+        shortcuts={shortcuts}
+        reasoningFailed={reasoningFailed}
         retrying={retrying}
+        confirmFor={confirmFor}
         rejectOpen={rejectOpen}
-        onPressProposal={pressProposal}
-        onOpenReject={() => setRejectOpen(true)}
+        onPick={pick}
+        onCloseConfirm={() => setConfirmFor(null)}
+        onCommit={commit}
+        onOpenReject={() => {
+          setConfirmFor(null);
+          setRejectOpen(true);
+        }}
         onCloseReject={() => setRejectOpen(false)}
-        onDecide={onDecide}
+        onReject={(reason) => decide("reject", null, reason)}
       />
     </div>
   );
 }
 
-/** Who, what, where and when — the facts that identify the case. */
-function CaseHeader({ event, check }: { event: TriageEvent; check: CrossCheck }) {
+function CaseHeader({
+  event,
+  check,
+  now,
+  headingRef,
+}: {
+  event: TriageEvent;
+  check: CrossCheck;
+  now: string;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+}) {
   return (
     <header className="shrink-0 border-b border-line bg-surface px-5 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="text-[17px] font-medium tracking-[-0.01em] text-text">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-[17px] font-medium tracking-[-0.01em] text-text"
+        >
           {event.plate === "—" ? event.zone : event.plate}
         </h1>
         <BandChip band={check.actionBand} />
-        {check.demoted && <DemotedChip />}
+        {check.lowered && <DemotedChip />}
         <Chip>
           <span className="font-mono">{event.id.toUpperCase()}</span>
         </Chip>
@@ -244,10 +302,190 @@ function CaseHeader({ event, check }: { event: TriageEvent; check: CrossCheck })
           <span className="font-mono">{formatClock(event.recordedAt)}</span>
         </Fact>
         <Fact label="Waiting">
-          <span className="font-mono">{waitingFor(event.recordedAt)}</span>
+          <span className="font-mono">{formatWait(event.recordedAt, now)}</span>
+        </Fact>
+        <Fact label="Time now">
+          <span className="font-mono">{formatClockSeconds(now)}</span>
         </Fact>
       </dl>
     </header>
+  );
+}
+
+const EVIDENCE_TITLE: Record<Verification["status"], string> = {
+  conflict: "Booking found in the dock schedule",
+  expired: "Booking found, already ended",
+  supports: "Nothing in the dock schedule changes this",
+  unavailable: "Dock schedule could not be read",
+  checking: "Reading the dock schedule",
+  "not-applicable": "Nothing to check",
+};
+
+/**
+ * What the console verified, with the time it was read and the time it is
+ * judged at. A booking that ends while the operator reads shows it here.
+ */
+function Evidence({
+  event,
+  v,
+  now,
+  onRecheck,
+}: {
+  event: TriageEvent;
+  v: Verification;
+  now: string;
+  onRecheck: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!event.policy.check) {
+    return (
+      <Block title="What the console checked" note="Verified">
+        <p className="text-[13px] leading-relaxed text-dim">{v.summary}</p>
+      </Block>
+    );
+  }
+  const attention = v.status === "conflict" || v.status === "unavailable";
+  return (
+    <Block
+      title="What the console checked"
+      note="Verified, in a system the agent cannot read"
+      className={attention ? "border-l-2 border-l-warn bg-warn-dim/30" : ""}
+    >
+      <div aria-live="polite">
+        <p className="text-[15px] font-medium text-text">{EVIDENCE_TITLE[v.status]}</p>
+        <p className="mt-1 text-[14px] leading-relaxed text-text">{v.summary}</p>
+      </div>
+
+      <dl className="mt-2.5 space-y-1.5">
+        <Row label="Source">
+          <span className="text-dim">Dock schedule, owned by the dock office</span>
+        </Row>
+        <Row label="Read at">
+          <span className="font-mono text-[12px] text-dim">
+            {v.retrievedAt ? formatClockSeconds(v.retrievedAt) : "Not read yet"}
+          </span>
+          {v.retrievedAt && (
+            <span className="ml-2 text-dim">
+              {formatDuration((new Date(now).getTime() - new Date(v.retrievedAt).getTime()) / 1000)} ago.
+              It is read again at the moment you decide.
+            </span>
+          )}
+        </Row>
+        {v.status === "conflict" && v.secondsLeft !== null && (
+          <Row label="Booking ends">
+            <span className="font-mono text-[12px] text-text">{formatClock(v.record!.validUntil)}</span>
+            <span className="ml-2 text-dim">in {formatDuration(v.secondsLeft)}</span>
+          </Row>
+        )}
+      </dl>
+
+      {v.stale && (
+        <p className="mt-2 text-[12px] leading-relaxed text-warn-strong">
+          This read is more than 2 minutes old. Read it again before relying on it.
+        </p>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        {v.record && (
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            className="rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
+          >
+            {open ? "Hide the record" : `Show record ${v.record.id}`}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onRecheck}
+          disabled={v.status === "checking"}
+          className="rounded-[4px] border border-line px-3 py-1.5 text-[13px] text-dim hover:border-line-strong hover:text-text disabled:opacity-50"
+        >
+          {v.status === "checking" ? "Reading…" : "Read the schedule again"}
+        </button>
+      </div>
+
+      {open && v.record && (
+        <dl className="mt-3 space-y-1 border-l border-line-strong pl-4 text-[13px]">
+          <Row label="Record">
+            <span className="font-mono text-[12px] text-dim">{v.record.id}</span>{" "}
+            <span className="text-dim">{v.record.kind}</span>
+          </Row>
+          <Row label="Vehicle">
+            <span className="font-mono text-[12px] text-dim">{v.record.plate}</span>
+          </Row>
+          <Row label="Where">
+            <span className="text-dim">{v.record.zone}</span>
+          </Row>
+          <Row label="Valid">
+            <span className="font-mono text-[12px] text-dim">
+              {formatClock(v.record.validFrom)} to {formatClock(v.record.validUntil)}
+            </span>
+          </Row>
+          <Row label="Booked by">
+            <span className="text-dim">
+              {v.record.bookedBy} at {formatClock(v.record.bookedAt)}
+            </span>
+          </Row>
+          {v.record.note && (
+            <Row label="Note">
+              <span className="text-dim">{v.record.note}</span>
+            </Row>
+          )}
+        </dl>
+      )}
+    </Block>
+  );
+}
+
+/**
+ * Reporting a camera is not a way of dismissing a case. It sends a request,
+ * leaves this proposal open and leaves monitoring on.
+ */
+function CameraIssue({ event, onReport }: { event: TriageEvent; onReport: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const issue = event.cameraIssue;
+  return (
+    <Block title="Problem with the camera?">
+      {asking ? (
+        <div>
+          <p className="text-[13px] leading-relaxed text-text">{issue.consequence}</p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAsking(false);
+                onReport();
+              }}
+              className="rounded-[4px] border border-line-strong bg-raised px-3 py-1.5 text-[13px] text-text hover:border-primary"
+            >
+              Send the request
+            </button>
+            <button
+              type="button"
+              onClick={() => setAsking(false)}
+              className="rounded-[4px] px-3 py-1.5 text-[13px] text-dim hover:text-text"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <p className="text-[12px] leading-relaxed text-muted">
+            Separate from this decision. Monitoring stays on and the proposal stays open.
+          </p>
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            className="mt-2 rounded-[4px] border border-line px-3 py-1.5 text-[13px] text-dim hover:border-line-strong hover:text-text"
+          >
+            {issue.label}
+          </button>
+        </>
+      )}
+    </Block>
   );
 }
 
@@ -260,11 +498,23 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
+function Block({
+  title,
+  note,
+  children,
+  className = "",
+}: {
+  title: string;
+  /** Which kind of statement this is: observed, inferred, recommended, verified. */
+  note?: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <section className="border-b border-line px-5 py-4 last:border-b-0">
-      <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
+    <section className={`border-b border-line px-5 py-4 last:border-b-0 ${className}`}>
+      <h2 className="flex items-baseline gap-2 text-[13px] font-medium text-text">
         {title}
+        {note && <span className="text-[11px] font-normal text-muted">{note}</span>}
       </h2>
       <div className="mt-2.5">{children}</div>
     </section>
@@ -277,69 +527,6 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <dt className="w-28 shrink-0 text-[12px] text-muted">{label}</dt>
       <dd className="min-w-[12rem] flex-1 text-[13px] leading-relaxed">{children}</dd>
     </div>
-  );
-}
-
-/**
- * The contradiction, stated as an operational finding rather than a slogan.
- *
- * What the permit says is the decision-relevant fact, so it leads and is
- * never behind a disclosure. Only the provenance — the audit sentence and
- * the earlier decisions — sits behind the gate, because agreeing with the
- * tow means overriding an operator who already decided.
- */
-function ConflictPanel({
-  check,
-  open,
-  onOpen,
-}: {
-  check: CrossCheck;
-  open: boolean;
-  onOpen: () => void;
-}) {
-  const conflict = check.conflict!;
-  return (
-    <section
-      aria-labelledby="conflict-heading"
-      className="border-b border-line border-l-2 border-l-warn bg-warn-dim/40 px-5 py-4"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id="conflict-heading" className="text-[15px] font-medium text-warn-strong">
-          Conflicting permit found
-        </h2>
-        <Chip className="border-warn/50 text-warn-strong">
-          <span className="font-mono">Permit {conflict.authorises?.permit}</span>
-        </Chip>
-      </div>
-
-      <p className="mt-2 text-[16px] leading-snug text-text">
-        Permit {conflict.authorises?.permit} authorises this trailer in the north fire lane
-        until {formatClock(conflict.authorises!.until)}. {conflict.operator} released it at{" "}
-        {formatClock(conflict.at)}.
-      </p>
-
-      <p className="mt-2 text-[13px] leading-relaxed text-dim">
-        The camera detection is correct, but the agent does not have access to the permit
-        log.
-      </p>
-
-      {open ? (
-        <div className="mt-3 border-l border-line-strong pl-4">
-          {/* Same helper the trail renders through, so the record and the log
-              cannot say different things about the same decision. */}
-          <p className="text-[13px] leading-relaxed text-dim">{sentenceOf(conflict)}</p>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={onOpen}
-          className="mt-3 rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
-        >
-          View release record{" "}
-          <kbd className="ml-1 font-mono text-[11px] text-muted">1</kbd>
-        </button>
-      )}
-    </section>
   );
 }
 
@@ -363,11 +550,11 @@ function Reasoning({
 }) {
   if (failed) {
     return (
-      <Block title="Why the agent proposed this">
+      <Block title="What the agent inferred" note="Inferred">
         <p className="text-[15px] text-text">The agent&rsquo;s reasoning did not load.</p>
         <p className="mt-1.5 text-[13px] leading-relaxed text-dim">
-          You can still override or take no action — those do not depend on it. Approving
-          does, so approval stays unavailable until the reasoning loads.
+          You can still choose another action or reject. Those do not depend on it.
+          Approving does, so it waits until the reasoning loads.
         </p>
         <button
           type="button"
@@ -386,7 +573,7 @@ function Reasoning({
   const [first, ...rest] = shown;
 
   return (
-    <Block title="Why the agent proposed this">
+    <Block title="What the agent inferred" note="Inferred">
       <p className="text-[15px] leading-relaxed text-text">{first}</p>
       {rest.length > 0 && (
         <ol className="mt-2 space-y-1.5 border-l border-line pl-4">

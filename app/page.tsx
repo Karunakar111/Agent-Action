@@ -62,13 +62,13 @@ export default function Page() {
 
         <p className="mt-5 rounded-[6px] border border-line bg-surface px-4 py-3 text-[13px] leading-relaxed text-muted">
           Self-initiated fictional concept. Designed and developed end-to-end using Claude
-          Code. The depot, cameras, permits and decisions are fixtures — there is no live
+          Code. The depot, cameras, dock schedule and decisions are fixtures. There is no live
           camera feed, no database and no real operation behind it.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <Link
-            href="/console"
+            href="/console?event=evt-2291"
             className="rounded-[4px] bg-primary px-4 py-2.5 text-[14px] font-medium text-white hover:bg-primary-strong"
           >
             Launch the prototype
@@ -83,17 +83,18 @@ export default function Page() {
 
         <Section title="The problem">
           <p>
-            A camera at a distribution depot sees a trailer stopped across a fire lane. It
-            has been there six minutes. The site rule is that anything blocking a fire lane
-            for more than five minutes gets towed, so the agent recommends a tow.
+            A camera at a distribution depot sees a trailer waiting in Loading Zone C. It
+            has been there six minutes. The site rule is that a vehicle left there for more
+            than five minutes is towed, unless the dock office has scheduled a delivery, so
+            the agent recommends a tow.
           </p>
           <p>
-            Twenty-two minutes earlier, another operator, M. Reyes, released that same
-            trailer as a scheduled delivery. Permit 4471 allows it there until 14:30.
+            At 13:50 the dock office booked that trailer into its dock schedule as a
+            scheduled delivery, exception D-4471, valid until 14:30.
           </p>
           <p>
-            The agent cannot know this. It reads the lane; the permission lives in a log it
-            has never seen. It is not malfunctioning and it is not uncertain. It is
+            The agent cannot know this. It watches cameras; the booking lives in the dock
+            schedule, a separate system it has no access to. It is not malfunctioning and it is not uncertain. It is
             confidently wrong, which is the harder case to design for.
           </p>
         </Section>
@@ -116,8 +117,8 @@ export default function Page() {
           <ol className="space-y-3">
             <Step n="1">The camera agent detects an operational event.</Step>
             <Step n="2">The agent recommends an action and explains its reasoning.</Step>
-            <Step n="3">The console checks records the agent cannot access.</Step>
-            <Step n="4">The operator approves, overrides or takes no action.</Step>
+            <Step n="3">The console reads the dock schedule, which the agent cannot access, at the moment of the decision.</Step>
+            <Step n="4">The operator approves, overrides or rejects.</Step>
           </ol>
           <p className="pt-1">
             When the console finds a conflict, it lowers its confidence in the
@@ -129,8 +130,9 @@ export default function Page() {
         <Section title="Design principles">
           <ul className="space-y-3">
             <Bullet title="Disagreeing must cost less than agreeing">
-              Alternatives are pre-computed and one keystroke away. Approving an
-              irreversible action requires opening the record you would be overriding.
+              Alternatives are one keystroke away. A final action never runs from a single
+              key: it needs a press and hold, and against the dock schedule it needs a reason
+              and the plate typed out.
             </Bullet>
             <Bullet title="State the consequence before the commit">
               Every action says whether it can be undone, corrected, or neither — before
@@ -193,7 +195,7 @@ export default function Page() {
             </a>
           </p>
           <Link
-            href="/console"
+            href="/console?event=evt-2291"
             className="text-dim underline decoration-line-strong underline-offset-4 hover:text-text"
           >
             Launch the prototype

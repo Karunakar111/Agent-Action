@@ -186,6 +186,7 @@ test("timestamps: detection, schedule read, decision and execution are kept apar
 
   const undone = reversedEntry(entry, T("14:26:35"));
   assert.match(undone.outcome!, /14:26:35/);
+  assert.match(sentenceOf(undone), /never ran/, "an undone entry says so in its sentence");
   const fix = correctionFor(entry, "Radio again to stand down", T("14:27:10"));
   assert.equal(fix.at, T("14:27:10"));
   assert.equal(fix.corrects, entry.id);

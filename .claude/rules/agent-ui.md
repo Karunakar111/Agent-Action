@@ -34,5 +34,5 @@ If overriding is slower than agreeing, the design has failed.
 ## Reasoning
 
 Reasoning is written in the operator's vocabulary, never the model's.
-"Trailer stationary in fire lane, 6 min" — not "class_4 detected in
+"Trailer stationary in Loading Zone C, 6 min" — not "class_4 detected in
 polygon C, IoU 0.82".

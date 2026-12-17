@@ -9,6 +9,7 @@ import {
   correctionsBy,
   newestFirst,
   sentenceOf,
+  timesOf,
   topLevel,
 } from "@/lib/trail";
 import type { TrailFilter } from "@/lib/trail";
@@ -34,7 +35,8 @@ function DecisionChip({ entry }: { entry: TrailEntry }) {
     return <Chip className="border-primary/50 bg-primary-dim text-text">Override</Chip>;
   }
   if (entry.decision === "approve") return <Chip>Approved</Chip>;
-  return <Chip>No action</Chip>;
+  if (entry.decision === "report") return <Chip>Camera check</Chip>;
+  return <Chip>Rejected</Chip>;
 }
 
 function Entry({
@@ -58,7 +60,10 @@ function Entry({
         <span className="font-mono text-[12px] text-muted">{when(entry)}</span>
         <span className="text-[12px] text-dim">{entry.operator}</span>
         <DecisionChip entry={entry} />
-        {entry.reversed && <Chip>Reversed</Chip>}
+        {entry.againstEvidence && (
+          <Chip className="border-warn/50 text-warn-strong">Against the dock schedule</Chip>
+        )}
+        {entry.reversed && <Chip>Undone</Chip>}
         {corrections.length > 0 && <Chip>Corrected</Chip>}
       </div>
 
@@ -66,10 +71,14 @@ function Entry({
         {sentenceOf(entry)}
         {/* A hand-written sentence already carries its own result; appending
             the outcome to it says the same thing twice. */}
-        {!entry.sentence && entry.outcome && (
+        {(!entry.sentence || entry.eventId) && entry.outcome && (
           <span className="text-dim"> {entry.outcome}</span>
         )}
       </p>
+
+      {timesOf(entry) && (
+        <p className="mt-1 font-mono text-[11px] text-muted">{timesOf(entry)}</p>
+      )}
 
       {/*
         The correcting action's real home. The offer above the queue only
@@ -140,7 +149,7 @@ export function ActivityTrail({
         <div>
           <h1 className="text-[17px] font-medium text-text">Activity</h1>
           <p className="mt-1 text-[13px] text-dim">
-            {total} decision{total === 1 ? "" : "s"} recorded across this shift and earlier
+            {total} entr{total === 1 ? "y" : "ies"} recorded across this shift and earlier
             ones.
           </p>
         </div>
@@ -170,9 +179,9 @@ export function ActivityTrail({
       </header>
 
       <p className="mt-3 max-w-2xl text-[12px] leading-relaxed text-muted">
-        Overrides come first because they are where the agent and the yard disagree — the
-        entries worth reading are the ones where a person knew something the cameras could
-        not see.
+        Overrides come first because they are where the agent and the yard disagree. The
+        entries worth reading are the ones where a person, or the dock schedule, knew
+        something the cameras could not see.
       </p>
 
       {shown.length === 0 ? (
@@ -205,7 +214,7 @@ function Empty({ filter }: { filter: TrailFilter }) {
     overrides:
       "An entry appears here when an operator picks a different action from the one the agent proposed.",
     everything:
-      "Every approve, override and no-action decision lands here, in the order it happened.",
+      "Every approve, override and reject decision lands here, in the order it happened.",
     corrections:
       "When a correctable action is followed by its corrective action, both entries appear here, linked.",
   };

@@ -9,20 +9,29 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { OpenCorrection } from "./ActivityTrail";
 import { CorrectionOffer } from "./CorrectionOffer";
 import { DecisionStrip, UNDO_SECONDS } from "./DecisionStrip";
 import type { Strip } from "./DecisionStrip";
 import { AppHeader, PrototypeFooter } from "./AppHeader";
-import { crossCheck } from "@/lib/console";
+import { checkAtCommit, crossCheck, optionsFor, verify } from "@/lib/console";
+import type { CommitCheck, Options } from "@/lib/console";
+import { GUIDED_EVENT_ID } from "@/lib/events";
+import { prioritise } from "@/lib/priority";
+import type { Placed } from "@/lib/priority";
+import { READ_DELAY_MS, readSchedule } from "@/lib/schedule";
+import type { ScheduleScenario } from "@/lib/schedule";
+import { SITE } from "@/lib/site";
+import { iso, ms } from "@/lib/time";
 import {
-  DEMOTION_REASON,
   correctingActionOf,
   correctionCostOf,
   correctionFor,
   entryFor,
   progressiveOf,
+  reportEntry,
   reversedEntry,
   reversibilityOf,
   tookLabelOf,
@@ -33,44 +42,70 @@ import type {
   Action,
   CrossCheck,
   Decision,
+  DockSchedule,
+  Lookup,
   RejectReason,
   TrailEntry,
   TriageEvent,
+  Verification,
 } from "@/lib/types";
 
-/**
- * The console's session, held above the routes.
- *
- * The trail is a real page now, so a decision made on the queue has to still
- * be there after navigating — and an undo window opened on the queue has to
- * keep running while the operator reads the trail. Both mean this state
- * cannot live inside either page.
- */
+/** One read of the dock schedule for one event. */
+interface Read {
+  lookup: Lookup | null;
+  retrievedAt: string | null;
+}
+
+/** What a link can ask for. See /states. */
+export interface StateRequest {
+  state?: string;
+  event?: string;
+  schedule?: ScheduleScenario;
+  /** Session clock start, "HH:MM:SS". */
+  at?: string;
+}
+
+/** After a commit, number keys are ignored this long so a double press cannot act twice. */
+export const SETTLE_MS = 900;
+
 interface Console {
   event: TriageEvent | undefined;
   check: CrossCheck | null;
+  options: Options | null;
   held: { event: TriageEvent; entry: TrailEntry } | null;
   waiting: number;
-  /** Set when this card is back after being taken out of a decision. */
   requeued: string | undefined;
-  /** The queue in order, so the rail can show what is actually waiting. */
-  rail: { event: TriageEvent; done: boolean; current: boolean }[];
-  /** The row j/k has moved to, when it is not the current one. */
+  rail: { placed: Placed; done: boolean; current: boolean; check: CrossCheck }[];
   browsing: string | null;
   moveBrowse: (delta: number) => void;
-  /** Brings a row to the front of the queue. Nothing is skipped. */
   openAt: (id: string) => void;
   entries: TrailEntry[];
-  /** The most recent decision, for the state the demo ends on. */
   lastDecision: TrailEntry | undefined;
   openCorrections: Map<string, OpenCorrection>;
-  /** Which band is showing, so a page can give back the height it costs. */
   band: Strip["kind"] | null;
-  decide: (decision: Decision, action: Action | null, reason?: RejectReason) => void;
+  /** The session clock: a fixed afternoon, running in real time. */
+  now: string;
+  scenario: ScheduleScenario;
+  /** Read the dock schedule again for the current case. */
+  recheck: () => void;
+  /** Set when the evidence changed under the operator. Cleared on the next case. */
+  notice: string | null;
+  decide: (
+    decision: Decision,
+    action: Action | null,
+    reason?: RejectReason,
+    againstReason?: string,
+  ) => CommitCheck;
+  reportCamera: () => void;
   correct: (entryId: string) => void;
   next: () => void;
-  /** Drops the console straight into a named state. See /states. */
-  applyState: (name?: string) => void;
+  applyState: (request: StateRequest) => void;
+  /** True for a moment after any commit. Number keys wait it out. */
+  settling: () => boolean;
+  /** Bumped whenever the queue advances because of a decision. */
+  focusRequest: number;
+  shortcuts: boolean;
+  setShortcuts: (on: boolean) => void;
 }
 
 const Ctx = createContext<Console | null>(null);
@@ -81,25 +116,54 @@ export function useConsole(): Console {
   return value;
 }
 
+/** True when a keystroke belongs to a text field, not to the console. */
+export function typing(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return Boolean(
+    el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable),
+  );
+}
+
 export function ConsoleProvider({
   events,
   seed,
+  schedule,
   children,
 }: {
   events: TriageEvent[];
   seed: TrailEntry[];
+  schedule: DockSchedule;
   children: React.ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events]);
 
-  /**
-   * A list of ids rather than an index into a fixed array, because undo puts
-   * a card back into it. Order is mutable; position is not something the
-   * operator should have to hold in their head.
-   */
-  const [queue, setQueue] = useState<string[]>(() => events.map((e) => e.id));
+  /* ---- the session clock ---- */
+
+  const [clockStart, setClockStart] = useState<string>(SITE.now);
+  // Real time at which the session clock started. Zero until the client
+  // mounts, so server and client render the same time.
+  const realStart = useRef(0);
+  const nowAt = useCallback(
+    () => iso(ms(clockStart) + (realStart.current ? Date.now() - realStart.current : 0)),
+    [clockStart],
+  );
+  // Advanced every second, so a booking ending during review shows without a reload.
+  const [now, setNow] = useState<string>(SITE.now);
+  useEffect(() => {
+    if (!realStart.current) realStart.current = Date.now();
+    const id = setInterval(() => setNow(nowAt()), 1000);
+    return () => clearInterval(id);
+  }, [nowAt]);
+
+  const [scenario, setScenario] = useState<ScheduleScenario>("valid");
+
+  /* ---- the queue ---- */
+
+  const [queue, setQueue] = useState<string[]>(() =>
+    prioritise(events, SITE.now, deadlinesFor(events, schedule, "valid")).map((p) => p.event.id),
+  );
   const [cursor, setCursor] = useState(0);
   const [committed, setCommitted] = useState<TrailEntry[]>([]);
   const [strip, setStrip] = useState<Strip | null>(null);
@@ -108,37 +172,97 @@ export function ConsoleProvider({
   const [openCorrections, setOpenCorrections] = useState<Map<string, OpenCorrection>>(
     new Map(),
   );
+  const [notice, setNotice] = useState<string | null>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const lastCommit = useRef(0);
 
   const event = held?.event ?? byId.get(queue[cursor] ?? "");
-
-  /**
-   * The console's memory as it stands. A pending decision is deliberately
-   * excluded: "log as permitted" writes an authorisation, and if that leaked
-   * in during the undo window it would demote a later proposal that undo
-   * then silently un-demotes.
-   */
   const entries = useMemo(() => [...seed, ...committed], [seed, committed]);
-  const check = useMemo(
-    () => (event ? crossCheck(event, entries) : null),
-    [event, entries],
+
+  /* ---- reading the dock schedule ---- */
+
+  const [reads, setReads] = useState<Record<string, Read>>({});
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  /** Lands the read after a short delay, as a real call to another system would. */
+  const scheduleRead = useCallback(
+    (ev: TriageEvent) => {
+      clearTimeout(timers.current[ev.id]);
+      timers.current[ev.id] = setTimeout(() => {
+        delete timers.current[ev.id];
+        setReads((r) => ({
+          ...r,
+          [ev.id]: {
+            lookup: readSchedule(schedule, ev.plate, ev.zone, scenario),
+            retrievedAt: nowAt(),
+          },
+        }));
+      }, READ_DELAY_MS);
+    },
+    [nowAt, scenario, schedule],
   );
+
+  // The console reads the schedule when a case opens, not when it was
+  // detected. Until the read lands, the case shows as being checked.
+  useEffect(() => {
+    if (event && event.policy.check && !reads[event.id] && !timers.current[event.id]) {
+      scheduleRead(event);
+    }
+  }, [event, reads, scheduleRead]);
+
+  const verificationFor = useCallback(
+    (ev: TriageEvent, at: string): Verification => {
+      const r = reads[ev.id];
+      return verify(ev, r?.lookup ?? null, at, r?.retrievedAt ?? null);
+    },
+    [reads],
+  );
+
+  const check = useMemo(
+    () => (event ? crossCheck(event, verificationFor(event, now), entries) : null),
+    [entries, event, now, verificationFor],
+  );
+  const options = useMemo(
+    () => (event && check ? optionsFor(event, check) : null),
+    [check, event],
+  );
+
+  // Say so when the evidence changes under the operator, rather than letting
+  // the list quietly rearrange itself.
+  const lastStatus = useRef<{ id: string; status: string } | null>(null);
+  useEffect(() => {
+    if (!event || !check) return;
+    const status = check.verification.status;
+    const prev = lastStatus.current;
+    if (prev && prev.id === event.id && prev.status === "conflict" && status === "expired") {
+      setNotice(
+        `${check.verification.summary} It ended while you were reviewing, so the options have changed.`,
+      );
+    }
+    lastStatus.current = { id: event.id, status };
+  }, [check, event]);
+
+  /** Asked for by the operator: show it as being read, then read it. */
+  const recheck = useCallback(() => {
+    if (!event || !event.policy.check) return;
+    setReads((r) => ({
+      ...r,
+      [event.id]: { lookup: null, retrievedAt: r[event.id]?.retrievedAt ?? null },
+    }));
+    scheduleRead(event);
+  }, [event, scheduleRead]);
+
+  /* ---- committing ---- */
 
   const commit = useCallback((entry: TrailEntry) => {
     setCommitted((c) => (c.some((e) => e.id === entry.id) ? c : [...c, entry]));
   }, []);
 
-  // Read through a ref so the settle callbacks keep a stable identity — the
-  // countdown calls one on expiry, and a new identity every render would
-  // restart the interval underneath it.
   const stripRef = useRef<Strip | null>(null);
   useEffect(() => {
     stripRef.current = strip;
   }, [strip]);
 
-  /**
-   * The window closing is a resolution, not a disappearance. The strip stays
-   * and states the consequence as fact, with nothing offered.
-   */
   const resolveStrip = useCallback(() => {
     const current = stripRef.current;
     if (current?.kind !== "reversible") return;
@@ -148,7 +272,6 @@ export function ConsoleProvider({
     setStrip(settled);
   }, [commit]);
 
-  /** Clears the slot for a new decision, writing down anything still owed. */
   const settleStrip = useCallback(() => {
     const current = stripRef.current;
     if (current?.kind === "reversible") commit(current.entry);
@@ -156,115 +279,137 @@ export function ConsoleProvider({
     setStrip(null);
   }, [commit]);
 
-  /**
-   * The decision itself, against a named event rather than whatever the
-   * cursor happens to be on. `/states` links need to act on a specific card
-   * without first driving the queue to it.
-   */
   const record = useCallback(
     (
-      event: TriageEvent,
-      check: CrossCheck,
+      ev: TriageEvent,
+      chk: CrossCheck,
       decision: Decision,
       action: Action | null,
-      reason?: RejectReason,
+      reason: RejectReason | undefined,
+      at: string,
+      againstReason?: string,
     ) => {
       settleStrip();
+      lastCommit.current = Date.now();
+      setNotice(null);
 
       const outcome: Outcome = {
-        event,
+        event: ev,
         decision,
         action,
         reason,
-        band: check.actionBand,
-        demotedBecause: check.demoted ? DEMOTION_REASON : undefined,
+        band: chk.actionBand,
+        demotedBecause: chk.lowered ? chk.loweredBecause : undefined,
+        at,
+        verification: chk.verification,
+        againstReason,
       };
       const entry = entryFor(outcome);
       const reversibility = reversibilityOf(outcome);
-      const correcting = correctingActionOf(outcome);
 
       if (reversibility === "final") {
-        // Nothing to offer and nothing to wait for. It holds instead.
         commit(entry);
-        setHeld({ event, entry });
+        setHeld({ event: ev, entry });
         return;
       }
 
       setCursor((i) => i + 1);
+      setFocusRequest((n) => n + 1);
 
       if (reversibility === "reversible") {
-        // Not written down yet — that is what makes it reversible.
         setStrip({
           kind: "reversible",
           outcome,
           entry,
-          where: whereOf(event),
+          where: whereOf(ev),
           progressive: progressiveOf(outcome),
-          deadline: Date.now() + UNDO_SECONDS * 1000,
         });
         return;
       }
 
-      // Correctable already happened in the world, so it is recorded at once.
+      const correcting = correctingActionOf(outcome)!;
       const cost = correctionCostOf(outcome) ?? "";
       commit(entry);
-      setOpenCorrections((m) => new Map(m).set(entry.id, { action: correcting!, cost }));
+      setOpenCorrections((m) => new Map(m).set(entry.id, { action: correcting, cost }));
       setStrip({
         kind: "correctable",
         entry,
-        where: whereOf(event),
-        correctingAction: correcting!,
+        where: whereOf(ev),
+        correctingAction: correcting,
         correctionCost: cost,
       });
     },
     [commit, settleStrip],
   );
 
+  /**
+   * The decision, guarded at the moment it is made. The schedule is read
+   * again, the finding is worked out for this second, and if it differs from
+   * what the operator was shown, nothing runs.
+   */
   const decide = useCallback(
-    (decision: Decision, action: Action | null, reason?: RejectReason) => {
-      if (!event || !check) return;
-      record(event, check, decision, action, reason);
+    (decision: Decision, action: Action | null, reason?: RejectReason, againstReason?: string) => {
+      if (!event || !check) return { ok: false };
+      const at = nowAt();
+      let fresh = check.verification;
+      if (event.policy.check) {
+        const lookup = readSchedule(schedule, event.plate, event.zone, scenario);
+        fresh = verify(event, lookup, at, at);
+        setReads((r) => ({ ...r, [event.id]: { lookup, retrievedAt: at } }));
+      }
+      // A reject does not lean on the schedule, so only actions are guarded.
+      const guard = action ? checkAtCommit(action, check.verification, fresh) : { ok: true };
+      if (!guard.ok) {
+        setNotice(guard.message ?? "Nothing was done. The evidence changed.");
+        lastCommit.current = Date.now();
+        return guard;
+      }
+      record(event, { ...check, verification: fresh }, decision, action, reason, at, againstReason);
+      return guard;
     },
-    [check, event, record],
+    [check, event, nowAt, record, scenario, schedule],
   );
 
-  /**
-   * Puts the card back where it will come up next, and leaves the operator
-   * exactly where they are. Undo means the decision is unmade and the card is
-   * owed again — it does not mean "take me back there".
-   *
-   * The decision is still written down, once, marked reversed. It happened;
-   * the operator made it and then did not let it stand. A silent gap in the
-   * log would be the console forgetting on the operator's behalf.
-   */
+  /** Separate from rejecting: the proposal stays open and the camera keeps watching. */
+  const reportCamera = useCallback(() => {
+    if (!event) return;
+    settleStrip();
+    const entry = reportEntry(event, nowAt());
+    commit(entry);
+    const issue = event.cameraIssue;
+    setOpenCorrections((m) =>
+      new Map(m).set(entry.id, { action: issue.correctingAction!, cost: issue.correctionCost ?? "" }),
+    );
+    setStrip({
+      kind: "correctable",
+      entry,
+      where: event.camera,
+      correctingAction: issue.correctingAction!,
+      correctionCost: issue.correctionCost ?? "",
+    });
+  }, [commit, event, nowAt, settleStrip]);
+
   const undo = useCallback(() => {
     if (strip?.kind !== "reversible") return;
     const undoneOn = strip.outcome.event;
     const from = queue.indexOf(undoneOn.id);
     if (from === -1) return;
-
-    // Pulling the card out from behind the cursor shifts everything left, so
-    // the cursor has to follow or it lands on the wrong card.
     const rest = queue.filter((id) => id !== undoneOn.id);
     const stay = from < cursor ? cursor - 1 : cursor;
     const at = Math.min(stay + 1, rest.length);
-
     setQueue([...rest.slice(0, at), undoneOn.id, ...rest.slice(at)]);
     setCursor(stay);
     setRequeued((r) => ({ ...r, [undoneOn.id]: tookLabelOf(strip.entry) }));
-    commit(reversedEntry(strip.entry));
+    commit(reversedEntry(strip.entry, nowAt()));
     setStrip({ kind: "undone", where: strip.where });
-  }, [commit, cursor, queue, strip]);
+  }, [commit, cursor, nowAt, queue, strip]);
 
-  /** A new decision with its own entry, linked to the one it follows. */
   const correct = useCallback(
     (entryId: string) => {
       const open = openCorrections.get(entryId);
       const original = committed.find((e) => e.id === entryId);
       if (!open || !original) return;
-      setCommitted((c) => [...c, correctionFor(original, open.action)]);
-      // Capped at one: `correctingAction` is prose, not an action, so a
-      // correction has no correcting action of its own to offer.
+      setCommitted((c) => [...c, correctionFor(original, open.action, nowAt())]);
       setOpenCorrections((m) => {
         const next = new Map(m);
         next.delete(entryId);
@@ -272,28 +417,33 @@ export function ConsoleProvider({
       });
       setStrip((s) => (s?.kind === "correctable" && s.entry.id === entryId ? null : s));
     },
-    [committed, openCorrections],
+    [committed, nowAt, openCorrections],
   );
 
   const next = useCallback(() => {
     setHeld(null);
+    setNotice(null);
     setCursor((i) => i + 1);
+    setFocusRequest((n) => n + 1);
   }, []);
 
   /* ---- the rail ---- */
 
   const [browsing, setBrowsing] = useState<string | null>(null);
 
-  const rail = useMemo(
-    () =>
-      queue.flatMap((id, i) => {
-        const ev = byId.get(id);
-        return ev ? [{ event: ev, done: i < cursor, current: i === cursor }] : [];
-      }),
-    [byId, cursor, queue],
-  );
+  const rail = useMemo(() => {
+    const deadlines = deadlinesFor(events, schedule, scenario, now);
+    return queue.flatMap((id, i) => {
+      const ev = byId.get(id);
+      if (!ev) return [];
+      const placed = prioritise([ev], now, deadlines)[0];
+      // The rail shows the console's last finding for each case. A case not
+      // yet opened has not been checked, and says so through its band.
+      const chk = crossCheck(ev, verificationFor(ev, now), entries);
+      return [{ placed, done: i < cursor, current: i === cursor, check: chk }];
+    });
+  }, [byId, cursor, entries, events, now, queue, scenario, schedule, verificationFor]);
 
-  /** j and k walk the rows still owed. Decided rows are history, not targets. */
   const moveBrowse = useCallback(
     (delta: number) => {
       const pending = queue.slice(cursor);
@@ -305,11 +455,6 @@ export function ConsoleProvider({
     [browsing, cursor, queue],
   );
 
-  /**
-   * Moves the chosen row to the cursor rather than jumping the cursor to it.
-   * Jumping would leave everything between here and there behind with no way
-   * back — the queue is a list of things owed, not a scrollbar.
-   */
   const openAt = useCallback(
     (id: string) => {
       setQueue((q) => {
@@ -319,90 +464,112 @@ export function ConsoleProvider({
         return [...rest.slice(0, cursor), id, ...rest.slice(cursor)];
       });
       setBrowsing(null);
+      setNotice(null);
     },
     [cursor],
   );
 
-  /**
-   * Every state in the console is reachable by URL, so a screen can be linked
-   * to and returned to rather than described. These drive the real machinery —
-   * `decide` is the same function the keyboard calls — so a linked state
-   * cannot drift away from the one an operator actually reaches.
-   */
+  /* ---- linked states ---- */
+
   const appliedFor = useRef<string | null>(null);
   const applyState = useCallback(
-    (name?: string) => {
-      // Landing on the live console clears the latch, so returning to a state
-      // link later re-applies it rather than being deduped against a session
-      // that has moved on since.
-      if (!name) {
+    (request: StateRequest) => {
+      const key = JSON.stringify(request);
+      if (!request.state && !request.event && !request.schedule && !request.at) {
         appliedFor.current = null;
         return;
       }
-      // Keyed on the name, not a boolean. The provider sits in the layout and
-      // never remounts, so a once-only guard let the first link win and
-      // silently ignored every one after it.
-      if (appliedFor.current === name) return;
-      appliedFor.current = name;
+      if (appliedFor.current === key) return;
+      appliedFor.current = key;
 
-      // Every link starts from a clean session, so a state linked twice is
-      // the same state twice. Without this it inherits whatever the last one
-      // left behind.
+      const name = request.state;
+      const sc: ScheduleScenario =
+        request.schedule ??
+        (name === "exception-expired"
+          ? "expired"
+          : name === "exception-missing" || name === "acted-final"
+            ? "missing"
+            : name === "schedule-unavailable"
+              ? "unavailable"
+              : "valid");
+      const start =
+        request.at && /^\d{2}:\d{2}(:\d{2})?$/.test(request.at)
+          ? `2026-08-04T${request.at.length === 5 ? `${request.at}:00` : request.at}Z`
+          : name === "exception-expiring"
+            ? "2026-08-04T14:29:40Z"
+            : SITE.now;
+
+      // Every link starts a clean session.
+      Object.values(timers.current).forEach(clearTimeout);
+      timers.current = {};
+      setReads({});
+      setScenario(sc);
+      realStart.current = Date.now();
+      setClockStart(start);
+      setNow(start);
       setCommitted([]);
       setHeld(null);
       setRequeued({});
       setOpenCorrections(new Map());
-      setQueue(events.map((e) => e.id));
+      setNotice(null);
+      setBrowsing(null);
+      lastStatus.current = null;
       stripRef.current = null;
       setStrip(null);
 
-      const first = events[0];
-      const seeded = crossCheck(first, seed);
-      const alt = (r: Action["reversibility"]) =>
-        first.alternatives.find((a) => a.reversibility === r) ?? null;
+      const guided = [
+        "proposal-demoted",
+        "approve-gate",
+        "final-confirm",
+        "reject-reasons",
+        "reasoning-error",
+        "exception-expiring",
+        "exception-expired",
+        "exception-missing",
+        "schedule-unavailable",
+        "acted-final",
+        "acted-reversible",
+        "acted-correctable",
+      ].includes(name ?? "");
+      const first =
+        request.event ??
+        (name === "proposal-clear" ? "evt-2292" : guided ? GUIDED_EVENT_ID : undefined);
+      const ids = prioritise(events, start, deadlinesFor(events, schedule, sc, start)).map(
+        (p) => p.event.id,
+      );
+      const q = first && ids.includes(first) ? [first, ...ids.filter((x) => x !== first)] : ids;
+      setQueue(q);
+      setCursor(name === "empty" ? q.length : 0);
 
-      switch (name) {
-        case "proposal-clear": {
-          // The gate van: clear band, nothing in the trail contradicting it.
-          const i = events.findIndex((e) => e.id === "evt-2292");
-          setCursor(i >= 0 ? i : 0);
-          break;
-        }
-        case "empty":
-          setCursor(events.length);
-          break;
-        // Acted on a named card, not on wherever the cursor was left.
-        case "acted-final":
-          setCursor(0);
-          record(first, seeded, "approve", first.proposal);
-          break;
-        case "acted-reversible":
-          setCursor(0);
-          record(first, seeded, "override", alt("reversible"));
-          break;
-        case "acted-correctable":
-          setCursor(0);
-          record(first, seeded, "override", alt("correctable"));
-          break;
-        // proposal-demoted, reject-reasons and approve-gate need no seeding
-        // beyond the first card; the last two open the card's own panels.
-        default:
-          setCursor(0);
-          break;
+      // Outcome states drive the same machinery the keyboard does, against a
+      // schedule read made at the linked time.
+      if (name === "acted-final" || name === "acted-reversible" || name === "acted-correctable") {
+        const ev = byId.get(GUIDED_EVENT_ID)!;
+        const lookup = readSchedule(schedule, ev.plate, ev.zone, sc);
+        const v = verify(ev, lookup, start, start);
+        const chk = crossCheck(ev, v, seed);
+        const opts = optionsFor(ev, chk);
+        setReads({ [ev.id]: { lookup, retrievedAt: start } });
+        const pick = (id: string) => opts.shown.find((o) => o.action.id === id)!.action;
+        if (name === "acted-final") record(ev, chk, "approve", pick("tow"), undefined, start);
+        if (name === "acted-reversible") record(ev, chk, "override", pick("hold"), undefined, start);
+        if (name === "acted-correctable") record(ev, chk, "override", pick("radio"), undefined, start);
+        setFocusRequest(0);
       }
     },
-    [events, record, seed],
+    [byId, events, record, schedule, seed],
   );
 
-  /**
-   * Keys the console owns, live on every route. They are the only ones that
-   * cross pages, which is why nothing authored in events.json may claim them.
-   */
+  /* ---- keys the console owns on every route ---- */
+
+  const shortcuts = useSyncExternalStore(subscribeShortcuts, readShortcuts, () => true);
+  const setShortcuts = useCallback((on: boolean) => writeShortcuts(on), []);
+
   useEffect(() => {
+    if (!shortcuts) return;
     function onKey(e: KeyboardEvent) {
-      const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (typing(e.target)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       const key = e.key.toLowerCase();
 
       if (key === "u" && strip?.kind === "reversible") {
@@ -420,7 +587,6 @@ export function ConsoleProvider({
         router.push(pathname === "/trail" ? "/console" : "/trail");
         return;
       }
-      // The rail only exists on the queue.
       if (pathname === "/console" && (key === "j" || key === "k")) {
         e.preventDefault();
         moveBrowse(key === "j" ? 1 : -1);
@@ -428,31 +594,27 @@ export function ConsoleProvider({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [correct, moveBrowse, pathname, router, strip, undo]);
+  }, [correct, moveBrowse, pathname, router, shortcuts, strip, undo]);
 
-  /**
-   * Enter is already the commit key for a gated approve, and the card's
-   * listener registers first — child effects run before parent ones. So the
-   * rail claims Enter in the capture phase, and only while j/k have actually
-   * moved off the current row. Otherwise the card never sees a difference.
-   */
+  // Enter opens a browsed row, and only while j/k have moved off the current one.
   useEffect(() => {
-    if (!browsing) return;
+    if (!browsing || !shortcuts) return;
     function onCapture(e: KeyboardEvent) {
-      if (e.key !== "Enter") return;
-      const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
+      if (e.key !== "Enter" || typing(e.target) || e.repeat) return;
       e.preventDefault();
       e.stopPropagation();
       openAt(browsing!);
     }
     window.addEventListener("keydown", onCapture, true);
     return () => window.removeEventListener("keydown", onCapture, true);
-  }, [browsing, openAt]);
+  }, [browsing, openAt, shortcuts]);
+
+  const settling = useCallback(() => Date.now() - lastCommit.current < SETTLE_MS, []);
 
   const value: Console = {
     event,
     check,
+    options,
     held,
     waiting: queue.length - cursor - (held ? 1 : 0),
     requeued: event ? requeued[event.id] : undefined,
@@ -461,21 +623,36 @@ export function ConsoleProvider({
     moveBrowse,
     openAt,
     entries,
-    // Session decisions are appended, so the newest is simply the last one.
     lastDecision: committed.length ? committed[committed.length - 1] : undefined,
     openCorrections,
     band: strip?.kind ?? null,
+    now,
+    scenario,
+    recheck,
+    notice,
     decide,
+    reportCamera,
     correct,
     next,
     applyState,
+    settling,
+    focusRequest,
+    shortcuts,
+    setShortcuts,
   };
 
-  // The intro at / is not the console: no status bar, no decision band.
   const chrome = pathname !== "/";
 
   return (
     <Ctx.Provider value={value}>
+      {chrome && (
+        <a
+          href="#case"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-[4px] focus:bg-raised focus:px-3 focus:py-2 focus:text-[13px] focus:text-text"
+        >
+          Skip to the current case
+        </a>
+      )}
       {chrome && <AppHeader />}
       {!chrome ? null : strip?.kind === "correctable" ? (
         <CorrectionOffer
@@ -485,28 +662,67 @@ export function ConsoleProvider({
           correctionCost={strip.correctionCost}
           onCorrect={() => correct(strip.entry.id)}
           onDismiss={() => setStrip(null)}
+          shortcuts={shortcuts}
         />
       ) : strip ? (
         <DecisionStrip
           strip={strip}
+          seconds={UNDO_SECONDS}
           onUndo={undo}
           onCommit={resolveStrip}
           onDismiss={() => setStrip(null)}
+          shortcuts={shortcuts}
         />
       ) : null}
-      {/* Everything below the chrome shares one bounded box; whatever is
-          inside it does its own scrolling. */}
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       {chrome && <PrototypeFooter />}
     </Ctx.Provider>
   );
 }
 
-/**
- * A band adds a row to a layout that fits exactly, so the page gives the
- * height back while one is showing — and gives back more for the correction
- * offer, which is two rows where the others are one.
- */
+/* The shortcuts preference: per viewer, kept in browser storage when it works. */
+const SHORTCUTS_KEY = "agent-action:shortcuts";
+const listeners = new Set<() => void>();
+let memoryShortcuts = true;
+function readShortcuts(): boolean {
+  try {
+    const v = window.localStorage.getItem(SHORTCUTS_KEY);
+    return v === null ? memoryShortcuts : v === "on";
+  } catch {
+    return memoryShortcuts;
+  }
+}
+function writeShortcuts(on: boolean) {
+  memoryShortcuts = on;
+  try {
+    window.localStorage.setItem(SHORTCUTS_KEY, on ? "on" : "off");
+  } catch {
+    /* storage unavailable: the choice lasts for this visit */
+  }
+  listeners.forEach((l) => l());
+}
+function subscribeShortcuts(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+/** Deadlines for queue order: when a valid booking for each event ends. */
+function deadlinesFor(
+  events: TriageEvent[],
+  schedule: DockSchedule,
+  scenario: ScheduleScenario,
+  now: string = SITE.now,
+): Record<string, string | null> {
+  const out: Record<string, string | null> = {};
+  for (const e of events) {
+    if (!e.policy.check) continue;
+    const l = readSchedule(schedule, e.plate, e.zone, scenario);
+    out[e.id] =
+      l.kind === "found" && ms(l.record.validUntil) > ms(now) ? l.record.validUntil : null;
+  }
+  return out;
+}
+
 export function bandInset(band: Console["band"]): { main: string; header: string } {
   if (!band) return { main: "py-6", header: "mb-6 pb-3" };
   return band === "correctable"

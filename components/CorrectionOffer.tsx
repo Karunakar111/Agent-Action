@@ -20,6 +20,7 @@ export function CorrectionOffer({
   correctionCost,
   onCorrect,
   onDismiss,
+  shortcuts = true,
 }: {
   entry: TrailEntry;
   where: string;
@@ -27,6 +28,7 @@ export function CorrectionOffer({
   correctionCost: string;
   onCorrect: () => void;
   onDismiss: () => void;
+  shortcuts?: boolean;
 }) {
   return (
     <div className="shrink-0 border-b border-line bg-raised">
@@ -41,7 +43,7 @@ export function CorrectionOffer({
             </p>
           </div>
           <p className="mt-1 text-[12px] leading-relaxed text-muted">
-            A follow-up action, not an undo — the original still stands. {correctionCost}
+            A follow-up action, not an undo. The original still stands. {correctionCost}
           </p>
         </div>
 
@@ -50,7 +52,8 @@ export function CorrectionOffer({
           onClick={onCorrect}
           className="rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
         >
-          {correctingAction} <kbd className="ml-1 font-mono text-[11px] text-muted">r</kbd>
+          {correctingAction}
+          {shortcuts && <kbd className="ml-1 font-mono text-[11px] text-muted">r</kbd>}
         </button>
         <button
           type="button"

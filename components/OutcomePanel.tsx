@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { CameraStill } from "./CameraStill";
 import { Chip } from "./StatusChip";
-import { formatClock } from "@/lib/events";
-import { sentenceOf, tookLabelOf } from "@/lib/trail";
+import { sentenceOf, timesOf, tookLabelOf } from "@/lib/trail";
 import type { TrailEntry, TriageEvent } from "@/lib/types";
 
 /**
@@ -48,10 +47,8 @@ export function OutcomePanel({
           >
             {tookLabelOf(entry)}
           </h1>
-          <Chip className="border-final/60 bg-final-dim text-final-strong">Final action</Chip>
-          <span className="font-mono text-[11px] text-muted">
-            {event.id.toUpperCase()} · {formatClock(entry.at)}
-          </span>
+          <Chip className="border-final/60 bg-final-dim text-final-strong">Final</Chip>
+          <span className="font-mono text-[11px] text-muted">{event.id.toUpperCase()}</span>
         </header>
 
         <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
@@ -80,6 +77,9 @@ export function OutcomePanel({
               <p className="mt-2 text-[13px] leading-relaxed text-dim">
                 This cannot be undone or corrected.
               </p>
+              {timesOf(entry) && (
+                <p className="mt-2 font-mono text-[12px] text-muted">{timesOf(entry)}</p>
+              )}
             </section>
 
             <section>
@@ -97,6 +97,7 @@ export function OutcomePanel({
               <button
                 type="button"
                 onClick={onNext}
+                autoFocus={false}
                 className="rounded-[4px] bg-primary px-4 py-2 text-[14px] font-medium text-white hover:bg-primary-strong"
               >
                 {remaining > 0 ? "Next proposal" : "Back to the queue"}{" "}

@@ -234,6 +234,8 @@ export function reportEntry(event: TriageEvent, at: string): TrailEntry {
 export function reversedEntry(entry: TrailEntry, at: string): TrailEntry {
   const reversed: TrailEntry = {
     ...entry,
+    // The cached sentence describes the decision standing. Rebuild it.
+    sentence: "",
     reversed: true,
     outcome: `Undone at ${formatClockSeconds(at)}. Nothing left this console.`,
   };

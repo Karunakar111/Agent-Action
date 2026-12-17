@@ -8,15 +8,22 @@ import type { ConfidenceBand } from "@/lib/types";
  * an event.
  */
 const BAND: Record<ConfidenceBand, { label: string; className: string }> = {
-  clear: { label: "Clear", className: "border-line-strong text-dim" },
-  check: { label: "Check", className: "border-line-strong bg-raised text-text" },
-  review: { label: "Needs review", className: "border-warn/50 bg-warn-dim text-warn-strong" },
+  clear: { label: "High confidence", className: "border-line-strong text-dim" },
+  check: { label: "Medium confidence", className: "border-line-strong bg-raised text-text" },
+  review: { label: "Low confidence", className: "border-warn/50 bg-warn-dim text-warn-strong" },
 };
 
 export function BandChip({ band }: { band: ConfidenceBand }) {
   const b = BAND[band];
   return <Chip className={b.className}>{b.label}</Chip>;
 }
+
+/** Plain words for a band, for sentences. */
+export const BAND_WORDS: Record<ConfidenceBand, string> = {
+  clear: "High",
+  check: "Medium",
+  review: "Low",
+};
 
 /** Marks a proposal the console has argued with, in the rail and the case. */
 export function DemotedChip() {
@@ -25,7 +32,7 @@ export function DemotedChip() {
       <span aria-hidden="true" className="mr-1">
         ▲
       </span>
-      Demoted
+      Confidence lowered
     </Chip>
   );
 }

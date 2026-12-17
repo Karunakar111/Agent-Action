@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useConsole } from "./ConsoleProvider";
 import { SITE } from "@/lib/site";
+import { formatClockSeconds } from "@/lib/time";
 
 /**
  * The application header.
@@ -14,6 +16,7 @@ import { SITE } from "@/lib/site";
  */
 export function AppHeader() {
   const path = usePathname();
+  const { now, shortcuts, setShortcuts } = useConsole();
 
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-surface px-4 py-2.5">
@@ -39,6 +42,11 @@ export function AppHeader() {
             {SITE.shift.from}–{SITE.shift.to}
           </span>
         </Stat>
+        <Stat label="Site time">
+          <span className="font-mono" suppressHydrationWarning>
+            {formatClockSeconds(now)}
+          </span>
+        </Stat>
       </dl>
 
       <nav aria-label="Sections" className="ml-auto flex items-center gap-1">
@@ -48,9 +56,17 @@ export function AppHeader() {
         <Tab href="/trail" current={path === "/trail"}>
           Activity
         </Tab>
+        <button
+          type="button"
+          aria-pressed={shortcuts}
+          onClick={() => setShortcuts(!shortcuts)}
+          className="ml-2 rounded-[4px] border border-line px-2.5 py-1.5 text-[12px] text-dim hover:text-text"
+        >
+          Keyboard shortcuts: {shortcuts ? "on" : "off"}
+        </button>
         <Link
           href="/"
-          className="ml-2 rounded-[4px] px-2.5 py-1.5 text-[13px] text-muted hover:text-text"
+          className="ml-1 rounded-[4px] px-2.5 py-1.5 text-[13px] text-muted hover:text-text"
         >
           Exit prototype
         </Link>

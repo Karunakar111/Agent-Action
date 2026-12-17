@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ConsoleProvider } from "@/components/ConsoleProvider";
-import { getQueue, getTrail } from "@/lib/events";
+import { getQueue, getSchedule, getTrail } from "@/lib/events";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -48,7 +48,7 @@ export default function RootLayout({
           to still be there after navigating to the trail, and an undo window
           opened on the queue has to keep running while it is read.
         */}
-        <ConsoleProvider events={getQueue()} seed={getTrail()}>
+        <ConsoleProvider events={getQueue()} seed={getTrail()} schedule={getSchedule()}>
           {children}
         </ConsoleProvider>
       </body>

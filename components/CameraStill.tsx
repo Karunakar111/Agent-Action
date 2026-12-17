@@ -174,11 +174,11 @@ function Overlay({ label, at }: { label: string; at?: string }) {
 }
 
 /**
- * DOCK-03 — a trailer across the north fire lane.
+ * DOCK-03: a trailer waiting in Loading Zone C.
  *
- * The claim is "across the lane, not backed into a bay", so the frame shows
- * both: a trailer correctly in bay 2, stopping short of the lane, and the
- * offending one crossing the keep-clear corridor end to end. Same shape,
+ * The claim is "in the zone, not backed into a bay", so the frame shows
+ * both: a trailer correctly in bay 2, stopping short of the zone, and the
+ * one in question lying along the no-waiting zone. Same shape,
  * same orientation — only the position differs, which is exactly the thing
  * being judged.
  */
@@ -233,30 +233,30 @@ function DockScene({ uid }: { uid: string }) {
         </g>
       ))}
 
-      {/* the fire lane: a bounded corridor, hatched at both margins */}
+      {/* Loading Zone C: a bounded no-waiting zone, hatched at both margins */}
       <rect x="0" y="160" width="640" height="18" fill={`url(#hatch-${uid})`} opacity="0.5" />
       <rect x="0" y="262" width="640" height="18" fill={`url(#hatch-${uid})`} opacity="0.5" />
       <line x1="0" y1="160" x2="640" y2="160" stroke={C.paint} strokeWidth="3" />
       <line x1="0" y1="280" x2="640" y2="280" stroke={C.paint} strokeWidth="3" />
       <text
-        x="466"
+        x="450"
         y="228"
         fontSize="15"
         fill={C.paint}
         letterSpacing="3"
         fontFamily="var(--font-mono), monospace"
       >
-        FIRE LANE
+        LOADING ZONE C
       </text>
       <text
-        x="466"
+        x="450"
         y="248"
         fontSize="11"
         fill={C.paint}
         letterSpacing="2"
         fontFamily="var(--font-mono), monospace"
       >
-        KEEP CLEAR
+        NO WAITING
       </text>
 
       {/* correctly parked: bay 2, nose out, stopped inside its footprint */}

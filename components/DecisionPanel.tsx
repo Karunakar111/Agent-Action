@@ -1,63 +1,83 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { Chip } from "./StatusChip";
-import type { Action, Decision, RejectReason, Reversibility, TriageEvent } from "@/lib/types";
+import { UNDO_SECONDS } from "./DecisionStrip";
+import type { OptionView, Options } from "@/lib/console";
+import { formatClock } from "@/lib/time";
+import type { CrossCheck, RejectReason, Reversibility, TriageEvent } from "@/lib/types";
 
 /**
- * Risk stated as a short label plus a sentence, never colour alone.
- *
- * Only `final` gets the red: it is the only class where being wrong cannot
- * be walked back. Reversible and correctable are neutral, because taking a
- * different action from the agent is not an error.
+ * Risk as a short label plus a sentence, never colour alone. Only `final`
+ * carries a colour, because it is the only class that cannot be walked back.
+ * Agreeing and disagreeing with the agent share the same neutral styling.
  */
 const RISK: Record<Reversibility, { label: string; chip: string }> = {
   reversible: { label: "Reversible", chip: "border-line-strong text-dim" },
   correctable: { label: "Correctable", chip: "border-line-strong text-dim" },
-  final: { label: "Final action", chip: "border-final/60 bg-final-dim text-final-strong" },
+  final: { label: "Final", chip: "border-final/60 bg-final-dim text-final-strong" },
 };
 
-function costSentence(of: Pick<Action, "reversibility" | "correctingAction">) {
-  if (of.reversibility === "reversible") {
-    return "Can be undone here for 8 seconds. Nothing leaves this console until then.";
+function costSentence(o: OptionView, now: string): string {
+  const a = o.action;
+  if (a.reversibility === "reversible") {
+    return `Can be undone for ${UNDO_SECONDS} seconds. Nothing leaves this console until then.`;
   }
-  if (of.reversibility === "correctable") {
-    return `Happens immediately. It can be followed by: ${of.correctingAction}.`;
+  if (a.reversibility === "correctable") {
+    return `Happens at once. It can be followed by: ${a.correctingAction?.toLowerCase()}.`;
   }
-  return "This cannot be undone or corrected.";
+  const lands = a.executesAfterMinutes
+    ? ` ${a.executes} at about ${formatClock(new Date(new Date(now).getTime() + a.executesAfterMinutes * 60000).toISOString())}.`
+    : "";
+  return `Cannot be undone or corrected.${lands}`;
 }
 
-/**
- * What the operator can do, and what each option costs.
- *
- * The agent's recommendation sits at the top with its consequence spelled
- * out; the alternatives sit below it in neutral styling, because the whole
- * point of the console is that disagreeing must not feel like erroring.
- */
+/** Why someone would go ahead anyway. Asked before, written to the log. */
+function againstReasons(check: CrossCheck): string[] {
+  return check.verification.status === "unavailable"
+    ? ["The dock office confirmed nothing is booked", "It is blocking something that cannot wait"]
+    : [
+        "The vehicle is not the one in the booking",
+        "The dock office cancelled the booking",
+        "It is blocking something that cannot wait",
+      ];
+}
+
 export function DecisionPanel({
   event,
-  armed,
-  gated,
-  blocked,
+  check,
+  options,
+  now,
+  shortcuts,
+  reasoningFailed,
   retrying,
+  confirmFor,
   rejectOpen,
-  onPressProposal,
+  onPick,
+  onCloseConfirm,
+  onCommit,
   onOpenReject,
   onCloseReject,
-  onDecide,
+  onReject,
 }: {
   event: TriageEvent;
-  armed: boolean;
-  gated: boolean;
-  blocked: boolean;
+  check: CrossCheck;
+  options: Options;
+  now: string;
+  shortcuts: boolean;
+  reasoningFailed: boolean;
   retrying: boolean;
+  /** The option whose confirmation step is open. */
+  confirmFor: string | null;
   rejectOpen: boolean;
-  onPressProposal: () => void;
+  onPick: (o: OptionView) => void;
+  onCloseConfirm: () => void;
+  onCommit: (o: OptionView, againstReason?: string) => void;
   onOpenReject: () => void;
   onCloseReject: () => void;
-  onDecide: (decision: Decision, action: Action | null, reason?: RejectReason) => void;
+  onReject: (reason: RejectReason) => void;
 }) {
-  const risk = RISK[event.proposal.reversibility];
-  const approvable = armed && !blocked;
+  const confirming = options.shown.find((o) => o.action.id === confirmFor) ?? null;
 
   return (
     <aside
@@ -66,81 +86,104 @@ export function DecisionPanel({
     >
       <div className="border-b border-line px-4 py-3.5">
         <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
-          Agent recommendation
+          Your decision
         </h2>
-        <p className="mt-2 text-[16px] leading-snug text-text">{event.proposal.label}</p>
-
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <Chip className={risk.chip}>{risk.label}</Chip>
-        </div>
-        <p className="mt-2 text-[13px] leading-relaxed text-dim">
-          {event.proposal.consequence} {costSentence(event.proposal)}
+        <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
+          {check.verification.status === "checking"
+            ? "Reading the dock schedule. Final actions wait until it is read."
+            : check.verification.status === "conflict"
+              ? "Options are ordered by what the dock schedule supports. The agent's recommendation is marked, not promoted."
+              : check.verification.status === "unavailable"
+                ? "Nothing could be verified, so the least consequential options come first."
+                : "The agent's recommendation comes first. Nothing the console checked contradicts it."}
         </p>
-
-        <button
-          type="button"
-          onClick={onPressProposal}
-          aria-describedby="approve-note"
-          disabled={blocked && retrying}
-          className={`mt-3.5 w-full rounded-[4px] px-4 py-2.5 text-left text-[14px] font-medium ${
-            approvable
-              ? "bg-primary text-white hover:bg-primary-strong"
-              : "border border-line-strong bg-raised text-text hover:border-primary"
-          }`}
-        >
-          <span className="flex items-center justify-between gap-3">
-            <span>
-              {blocked
-                ? retrying
-                  ? "Loading reasoning…"
-                  : "Load reasoning to approve"
-                : armed
-                  ? `Approve — ${event.proposal.label.toLowerCase()}`
-                  : "Review conflicting record to approve"}
-            </span>
-            <kbd className="font-mono text-[11px] opacity-70">
-              {blocked ? "" : armed && gated ? "↵" : event.proposal.key}
-            </kbd>
-          </span>
-        </button>
-        {!approvable && (
-          <p id="approve-note" className="mt-2 text-[12px] leading-relaxed text-muted">
-            {blocked
-              ? "Approval stays unavailable while the agent's reasoning is missing."
-              : "Agreeing here overrides an operator who already decided. Read their record first."}
-          </p>
-        )}
       </div>
 
-      <div className="border-b border-line px-4 py-3.5">
-        <h2 className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">
-          Operator alternatives
-        </h2>
-        <ul className="mt-2.5 space-y-2.5">
-          {event.alternatives.map((alt) => (
-            <li key={alt.id}>
-              <button
-                type="button"
-                onClick={() => onDecide("override", alt)}
-                className="w-full rounded-[4px] border border-line-strong bg-raised px-3.5 py-2.5 text-left hover:border-primary"
-              >
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="text-[14px] text-text">{alt.label}</span>
-                  <kbd className="font-mono text-[11px] text-muted">{alt.key}</kbd>
-                </span>
-                <span className="mt-1.5 flex flex-wrap items-center gap-2">
-                  <Chip className={RISK[alt.reversibility].chip}>
-                    {RISK[alt.reversibility].label}
-                  </Chip>
-                </span>
-                <span className="mt-1.5 block text-[12px] leading-relaxed text-muted">
-                  {alt.consequence}
-                </span>
-              </button>
-            </li>
+      {confirming ? (
+        <Confirm
+          key={confirming.action.id}
+          option={confirming}
+          event={event}
+          check={check}
+          now={now}
+          onCancel={onCloseConfirm}
+          onCommit={onCommit}
+        />
+      ) : (
+        <div className="border-b border-line px-4 py-3.5">
+          <ul className="space-y-2.5">
+            {options.shown.map((o) => {
+              const primary = options.primary === o.action.id;
+              const withheld = o.isProposal && reasoningFailed;
+              return (
+                <li key={o.action.id}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(o)}
+                    aria-describedby={`opt-${o.action.id}`}
+                    disabled={withheld && retrying}
+                    className={`w-full rounded-[4px] px-3.5 py-2.5 text-left ${
+                      primary
+                        ? "bg-primary text-white hover:bg-primary-strong"
+                        : "border border-line-strong bg-raised text-text hover:border-primary"
+                    }`}
+                  >
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="text-[14px] font-medium">
+                        {withheld
+                          ? retrying
+                            ? "Loading reasoning…"
+                            : `Load reasoning to approve: ${o.action.label.toLowerCase()}`
+                          : o.action.label}
+                      </span>
+                      {shortcuts && (
+                        <kbd className={`font-mono text-[11px] ${primary ? "opacity-70" : "text-muted"}`}>
+                          {o.n}
+                        </kbd>
+                      )}
+                    </span>
+                    <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <Chip className={RISK[o.action.reversibility].chip}>
+                        {RISK[o.action.reversibility].label}
+                      </Chip>
+                      {o.isProposal && <Chip>Agent&rsquo;s recommendation</Chip>}
+                      {o.matchesRecord && <Chip>Matches the dock schedule</Chip>}
+                      {o.againstRecord && (
+                        <Chip className="border-warn/50 text-warn-strong">Goes against the dock schedule</Chip>
+                      )}
+                    </span>
+                    <span
+                      id={`opt-${o.action.id}`}
+                      className={`mt-1.5 block text-[12px] leading-relaxed ${primary ? "text-white/80" : "text-muted"}`}
+                    >
+                      {o.action.consequence} {costSentence(o, now)}
+                      {o.friction === "hold" && " Press and hold to commit."}
+                      {o.friction === "reason-and-type" &&
+                        " Asks for a reason and the plate before it runs."}
+                      {o.friction === "reason" && " Asks for a reason before it runs."}
+                      {o.friction === "wait" && " Available once the dock schedule is read."}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          {options.withheld.map(({ action, reason }) => (
+            <p key={action.id} className="mt-2.5 text-[12px] leading-relaxed text-muted">
+              <span className="text-dim">{action.label.replace(/ until \{until\}$/, "")}.</span>{" "}
+              {reason}
+            </p>
           ))}
-        </ul>
-      </div>
+
+          {reasoningFailed && (
+            <p className="mt-2.5 text-[12px] leading-relaxed text-muted">
+              Approving waits for the agent&rsquo;s reasoning. Choosing something else and
+              rejecting do not.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="px-4 py-3.5">
         <button
@@ -150,8 +193,10 @@ export function DecisionPanel({
           className="w-full rounded-[4px] border border-line px-3.5 py-2 text-left text-[13px] text-dim hover:border-line-strong hover:text-text"
         >
           <span className="flex items-baseline justify-between gap-3">
-            <span>Take no action</span>
-            <kbd className="font-mono text-[11px] text-muted">{rejectOpen ? "esc" : "0"}</kbd>
+            <span>Reject: take no action</span>
+            {shortcuts && (
+              <kbd className="font-mono text-[11px] text-muted">{rejectOpen ? "esc" : "0"}</kbd>
+            )}
           </span>
         </button>
 
@@ -161,15 +206,15 @@ export function DecisionPanel({
               <li key={reason.id}>
                 <button
                   type="button"
-                  onClick={() => onDecide("reject", null, reason)}
+                  onClick={() => onReject(reason)}
                   className="w-full rounded-[4px] border border-line bg-raised px-3 py-2 text-left hover:border-line-strong"
                 >
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="text-[13px] text-text">{reason.label}</span>
-                    <kbd className="font-mono text-[11px] text-muted">{reason.key}</kbd>
+                    {shortcuts && (
+                      <kbd className="font-mono text-[11px] text-muted">{reason.key}</kbd>
+                    )}
                   </span>
-                  {/* Rejecting is a decision, so it states its class before
-                      the commit too — silencing a camera is not free. */}
                   <span className="mt-1.5 flex flex-wrap items-center gap-2">
                     <Chip className={RISK[reason.reversibility].chip}>
                       {RISK[reason.reversibility].label}
@@ -184,11 +229,230 @@ export function DecisionPanel({
           </ul>
         ) : (
           <p className="mt-2 text-[12px] leading-relaxed text-muted">
-            Asks which of {event.rejectReasons.length} reasons applies. Each one says what it
-            does to the queue.
+            Closes this proposal without acting. Asks which of {event.rejectReasons.length}{" "}
+            reasons applies. Monitoring stays on.
           </p>
         )}
       </div>
     </aside>
+  );
+}
+
+/**
+ * The deliberate step in front of a final action, or any action against the
+ * evidence. Nothing in here is focused or filled by default, and Enter in the
+ * plate field does nothing.
+ */
+function Confirm({
+  option,
+  event,
+  check,
+  now,
+  onCancel,
+  onCommit,
+}: {
+  option: OptionView;
+  event: TriageEvent;
+  check: CrossCheck;
+  now: string;
+  onCancel: () => void;
+  onCommit: (o: OptionView, againstReason?: string) => void;
+}) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [reason, setReason] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [plate, setPlate] = useState("");
+  const needsReason = option.friction === "reason" || option.friction === "reason-and-type";
+  const needsPlate = option.friction === "reason-and-type";
+  const reasons = againstReasons(check);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onCancel();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+
+  const finalReason = reason === "other" ? note.trim() : reason;
+  const plateOk = plate.trim().toUpperCase() === event.plate.toUpperCase();
+  const ready =
+    option.friction !== "wait" && (!needsReason || Boolean(finalReason)) && (!needsPlate || plateOk);
+
+  return (
+    <section aria-labelledby="confirm-heading" className="border-b border-line px-4 py-3.5">
+      <h3
+        id="confirm-heading"
+        ref={headingRef}
+        tabIndex={-1}
+        className="text-[15px] font-medium text-text"
+      >
+        {option.action.label}
+      </h3>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <Chip className={RISK[option.action.reversibility].chip}>
+          {RISK[option.action.reversibility].label}
+        </Chip>
+        {option.againstRecord && (
+          <Chip className="border-warn/50 text-warn-strong">Goes against the dock schedule</Chip>
+        )}
+      </div>
+      <p className="mt-2 text-[13px] leading-relaxed text-dim">
+        {option.action.consequence} {costSentence(option, now)}
+      </p>
+      {(option.againstRecord || check.verification.status === "unavailable") && (
+        <p className="mt-2 text-[13px] leading-relaxed text-text">{check.verification.summary}</p>
+      )}
+
+      {needsReason && (
+        <fieldset className="mt-3">
+          <legend className="text-[12px] text-muted">
+            {check.verification.status === "unavailable"
+              ? "Why go ahead without the dock schedule?"
+              : "Why go against the dock schedule?"}
+          </legend>
+          <div className="mt-1.5 space-y-1.5">
+            {[...reasons, "other"].map((r) => (
+              <label key={r} className="flex items-start gap-2 text-[13px] text-text">
+                <input
+                  type="radio"
+                  name="against"
+                  value={r}
+                  checked={reason === r}
+                  onChange={() => setReason(r)}
+                  className="mt-1"
+                />
+                <span>{r === "other" ? "Something else" : r}</span>
+              </label>
+            ))}
+          </div>
+          {reason === "other" && (
+            <input
+              type="text"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+              aria-label="Reason, in a few words"
+              placeholder="In a few words"
+              className="mt-2 w-full rounded-[4px] border border-line-strong bg-sunken px-2.5 py-1.5 text-[13px] text-text"
+            />
+          )}
+          <p className="mt-1.5 text-[12px] text-muted">The reason is written to the activity log.</p>
+        </fieldset>
+      )}
+
+      {needsPlate && (
+        <label className="mt-3 block">
+          <span className="text-[12px] text-muted">
+            Type the plate, <span className="font-mono text-dim">{event.plate}</span>, to go ahead
+          </span>
+          <input
+            type="text"
+            value={plate}
+            onChange={(e) => setPlate(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+            autoComplete="off"
+            spellCheck={false}
+            className="mt-1 w-full rounded-[4px] border border-line-strong bg-sunken px-2.5 py-1.5 font-mono text-[13px] text-text"
+          />
+        </label>
+      )}
+
+      <div className="mt-3.5 flex flex-wrap gap-2">
+        {option.friction === "hold" ? (
+          <HoldButton label={option.action.label} onDone={() => onCommit(option)} />
+        ) : (
+          <button
+            type="button"
+            disabled={!ready}
+            onClick={() => ready && onCommit(option, needsReason ? (finalReason ?? undefined) : undefined)}
+            className="rounded-[4px] border border-line-strong bg-raised px-3.5 py-2 text-[13px] text-text hover:border-primary disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {option.friction === "wait" ? "Waiting for the dock schedule" : option.action.label}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded-[4px] px-3 py-2 text-[13px] text-dim hover:text-text"
+        >
+          Back to options <kbd className="ml-1 font-mono text-[11px] text-muted">esc</kbd>
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export const HOLD_MS = 1200;
+
+/**
+ * Press and hold, by pointer or by Space or Enter on the focused button.
+ * Auto-repeat is ignored, so a key already held down from somewhere else
+ * cannot start or finish it. Letting go early cancels.
+ */
+function HoldButton({ label, onDone }: { label: string; onDone: () => void }) {
+  const [progress, setProgress] = useState(0);
+  const started = useRef<number | null>(null);
+  const raf = useRef<number | null>(null);
+
+  function stop() {
+    started.current = null;
+    if (raf.current) cancelAnimationFrame(raf.current);
+    setProgress(0);
+  }
+  function start() {
+    if (started.current) return;
+    started.current = Date.now();
+    const step = () => {
+      if (!started.current) return;
+      const p = Math.min(1, (Date.now() - started.current) / HOLD_MS);
+      setProgress(p);
+      if (p >= 1) {
+        started.current = null;
+        onDone();
+        return;
+      }
+      raf.current = requestAnimationFrame(step);
+    };
+    raf.current = requestAnimationFrame(step);
+  }
+  useEffect(() => () => stop(), []);
+
+  return (
+    <button
+      type="button"
+      onPointerDown={start}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onKeyDown={(e) => {
+        if (e.key !== " " && e.key !== "Enter") return;
+        e.preventDefault();
+        if (!e.repeat) start();
+      }}
+      onKeyUp={(e) => {
+        if (e.key === " " || e.key === "Enter") stop();
+      }}
+      onBlur={stop}
+      onClick={(e) => e.preventDefault()}
+      aria-describedby="hold-help"
+      className="relative overflow-hidden rounded-[4px] border border-final/60 bg-raised px-3.5 py-2 text-[13px] text-text"
+    >
+      <span
+        aria-hidden="true"
+        className="absolute inset-y-0 left-0 bg-final-dim"
+        style={{ width: `${progress * 100}%` }}
+      />
+      <span className="relative">Hold to {label.charAt(0).toLowerCase() + label.slice(1)}</span>
+      <span id="hold-help" className="sr-only">
+        Press and hold Space or Enter for about one second. Letting go early cancels.
+      </span>
+    </button>
   );
 }
