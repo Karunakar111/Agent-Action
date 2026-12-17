@@ -714,11 +714,9 @@ export function ConsoleProvider({
     setShortcuts,
   };
 
-  // The project page and the visual explorations bring their own chrome.
-  // The exploration consoles still need the undo and correction strips.
-  const explore = pathname.startsWith("/explore");
-  const chrome = pathname !== "/" && !explore;
-  const strips = chrome || /^\/explore\/[abc]\/console/.test(pathname);
+  // The story (/) and Behind the design bring their own chrome.
+  const chrome = pathname !== "/" && pathname !== "/design";
+  const strips = chrome;
 
   return (
     <Ctx.Provider value={value}>

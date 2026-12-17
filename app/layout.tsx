@@ -3,6 +3,7 @@ import { ConsoleProvider } from "@/components/ConsoleProvider";
 import { getQueue, getSchedule, getTrail } from "@/lib/events";
 import { fontVariables } from "./fonts";
 import "./globals.css";
+import "./story.css";
 
 
 export const metadata: Metadata = {

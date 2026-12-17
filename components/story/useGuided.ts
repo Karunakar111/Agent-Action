@@ -4,44 +4,48 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { checkAtCommit, crossCheck, optionsFor, presenceOf, verify } from "@/lib/console";
 import type { OptionView } from "@/lib/console";
 import { GUIDED_EVENT_ID, getQueue, getSchedule, getTrail } from "@/lib/events";
-import { READ_DELAY_MS, readSchedule } from "@/lib/schedule";
+import { readSchedule } from "@/lib/schedule";
 import { SITE } from "@/lib/site";
 import { iso, ms } from "@/lib/time";
-import { entryFor, sentenceOf } from "@/lib/trail";
+import { correctionFor, entryFor } from "@/lib/trail";
 import type { Lookup, TrailEntry } from "@/lib/types";
 
 /**
- * The guided decision: the loading zone case, run on the same decision
- * logic as the console (lib/console.ts), with its own small session.
+ * The guided decision: the loading zone case on the console's own decision
+ * logic (lib/console.ts), in a small session of its own.
  *
- * The clock does not start until the visitor begins. The dock schedule is
- * read only when they ask to review the evidence, so the booking is
- * something they find, not something they are told.
+ *   open → evidence → decide (one option) → outcome
+ *
+ * The clock waits for the visitor and starts at "Review evidence". The dock
+ * schedule is read at that moment, with no staged delay: the booking is
+ * something the visitor finds, not something they wait for.
  */
-export type Step = "open" | "decision";
+export type Step = "open" | "evidence" | "decide" | "outcome";
 
-export interface GuidedResult {
+export interface Outcome {
+  option: OptionView;
   entry: TrailEntry;
-  sentence: string;
-  /** Reversible results can be taken back for a few seconds. */
-  undoable: boolean;
+  /** Reversible only: undo is possible until this real time. */
+  undoUntil: number | null;
+  /** Correctable only: the follow-up, once it has been run. */
+  followedUp: TrailEntry | null;
 }
 
-const UNDO_MS = 10000;
+export const UNDO_SECONDS = 10;
 
 export function useGuided(initial: Step = "open") {
   const event = useMemo(() => getQueue().find((e) => e.id === GUIDED_EVENT_ID)!, []);
   const trail = useMemo(() => getTrail(), []);
   const schedule = useMemo(() => getSchedule(), []);
 
-  const [step, setStep] = useState<Step>(initial);
+  const [step, setStep] = useState<Step>("open");
+  const [choice, setChoice] = useState<string | null>(null);
   const realStart = useRef(0);
   const [now, setNow] = useState<string>(SITE.now);
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [retrievedAt, setRetrievedAt] = useState<string | null>(null);
-  const [result, setResult] = useState<GuidedResult | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const nowAt = useCallback(
     () => iso(ms(SITE.now) + (realStart.current ? Date.now() - realStart.current : 0)),
@@ -53,24 +57,18 @@ export function useGuided(initial: Step = "open") {
     return () => clearInterval(id);
   }, [nowAt]);
 
-  const readNow = useCallback(() => {
-    setLookup(null);
-    setTimeout(() => {
-      setLookup(readSchedule(schedule, event.plate, event.zone, "valid"));
-      setRetrievedAt(nowAt());
-    }, READ_DELAY_MS + 200);
-  }, [event, nowAt, schedule]);
-
-  /** The visitor asks to review the evidence: the clock starts, the schedule is read. */
+  /** "Review evidence": the clock starts and the schedule is read, now. */
   const begin = useCallback(() => {
     if (!realStart.current) realStart.current = Date.now();
-    setStep("decision");
-    readNow();
-  }, [readNow]);
+    const at = nowAt();
+    setLookup(readSchedule(schedule, event.plate, event.zone, "valid"));
+    setRetrievedAt(at);
+    setNow(at);
+    setStep("evidence");
+  }, [event, nowAt, schedule]);
 
-  // A link straight to the decision step reads the schedule on arrival.
   useEffect(() => {
-    if (initial !== "decision") return;
+    if (initial === "open") return;
     const id = setTimeout(begin, 0);
     return () => clearTimeout(id);
   }, [begin, initial]);
@@ -79,6 +77,18 @@ export function useGuided(initial: Step = "open") {
   const check = crossCheck(event, verification, trail);
   const presence = presenceOf(event, event.lastSeenAt, now);
   const options = optionsFor(event, check, presence);
+  const chosen = options.shown.find((o) => o.action.id === choice) ?? null;
+
+  const choose = useCallback((id: string) => {
+    setNotice(null);
+    setChoice(id);
+    setStep("decide");
+  }, []);
+
+  const back = useCallback(() => {
+    setChoice(null);
+    setStep("evidence");
+  }, []);
 
   const commit = useCallback(
     (o: OptionView, againstReason?: string) => {
@@ -88,6 +98,7 @@ export function useGuided(initial: Step = "open") {
       const guard = checkAtCommit(o.action, verification, fresh, seen);
       if (!guard.ok) {
         setNotice(guard.message ?? "Nothing was done. The evidence changed.");
+        setStep("evidence");
         return;
       }
       const entry = entryFor({
@@ -102,22 +113,32 @@ export function useGuided(initial: Step = "open") {
         seenAt: seen.seenAt,
       });
       setNotice(null);
-      setResult({ entry, sentence: sentenceOf(entry), undoable: o.action.reversibility === "reversible" });
-      if (undoTimer.current) clearTimeout(undoTimer.current);
-      if (o.action.reversibility === "reversible") {
-        undoTimer.current = setTimeout(
-          () => setResult((r) => (r ? { ...r, undoable: false } : r)),
-          UNDO_MS,
-        );
-      }
+      setOutcome({
+        option: o,
+        entry,
+        undoUntil: o.action.reversibility === "reversible" ? Date.now() + UNDO_SECONDS * 1000 : null,
+        followedUp: null,
+      });
+      setStep("outcome");
     },
     [check, event, nowAt, schedule, verification],
   );
 
+  /** Reversible decisions only, inside the window. Nothing was sent. */
   const undo = useCallback(() => {
-    if (undoTimer.current) clearTimeout(undoTimer.current);
-    setResult(null);
+    setOutcome(null);
+    setChoice(null);
+    setStep("evidence");
   }, []);
+
+  /** Correctable decisions: a second action with its own record, not an undo. */
+  const followUp = useCallback(() => {
+    setOutcome((o) =>
+      o && o.option.action.correctingAction
+        ? { ...o, followedUp: correctionFor(o.entry, o.option.action.correctingAction, nowAt()) }
+        : o,
+    );
+  }, [nowAt]);
 
   return {
     event,
@@ -128,25 +149,15 @@ export function useGuided(initial: Step = "open") {
     check,
     presence,
     options,
+    chosen,
+    choose,
+    back,
     commit,
-    result,
+    outcome,
     undo,
+    followUp,
     notice,
-    reading: verification.status === "checking",
   };
 }
 
-/** The deliberate step in front of the tow: a reason and the typed plate. */
-export function useTowStep(plate: string) {
-  const [reason, setReason] = useState<string | null>(null);
-  const [typed, setTyped] = useState("");
-  const ready = Boolean(reason) && typed.trim().toUpperCase() === plate.toUpperCase();
-  return { reason, setReason, typed, setTyped, ready };
-}
-
-/** PROTOTYPE ASSUMPTION: the same unresearched reasons as the console (DecisionPanel). */
-export const AGAINST_REASONS = [
-  "The vehicle is not the one in the booking",
-  "The dock office cancelled the booking",
-  "It is blocking something that cannot wait",
-];
+export type Guided = ReturnType<typeof useGuided>;
