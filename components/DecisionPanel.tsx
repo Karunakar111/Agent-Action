@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import { Chip } from "./StatusChip";
 import { UNDO_SECONDS } from "./DecisionStrip";
 import type { OptionView, Options } from "@/lib/console";
@@ -32,6 +32,32 @@ function costSentence(o: OptionView, now: string): string {
   return `Cannot be undone or corrected.${lands}`;
 }
 
+/** One line: what it costs to be wrong, and what stands in the way. */
+function shortCost(o: OptionView, now: string): string {
+  const a = o.action;
+  const base =
+    a.reversibility === "reversible"
+      ? `Undo for ${UNDO_SECONDS} s`
+      : a.reversibility === "correctable"
+        ? `Follow-up: ${a.correctingAction?.toLowerCase()}`
+        : a.executesAfterMinutes
+          ? `Cannot be undone. Arrives about ${formatClock(new Date(new Date(now).getTime() + a.executesAfterMinutes * 60000).toISOString())}`
+          : "Cannot be undone";
+  const step =
+    o.friction === "hold"
+      ? "press and hold to commit"
+      : o.friction === "reason-and-type"
+        ? "asks a reason and the plate"
+        : o.friction === "reason"
+          ? "asks a reason"
+          : o.friction === "wait"
+            ? "after the schedule is read"
+            : o.friction === "observe"
+              ? "needs a fresh camera view"
+              : null;
+  return step ? `${base}. ${step.charAt(0).toUpperCase()}${step.slice(1)}.` : `${base}.`;
+}
+
 /**
  * Why someone would go ahead anyway. Asked before, written to the log.
  * PROTOTYPE ASSUMPTION: these reasons are a best guess at dock operations,
@@ -47,7 +73,12 @@ function againstReasons(check: CrossCheck): string[] {
       ];
 }
 
-export function DecisionPanel({
+export const DecisionPanel = forwardRef<HTMLElement, Parameters<typeof Panel>[0]>(function DecisionPanel(props, ref) {
+  return <Panel {...props} panelRef={ref} />;
+});
+
+function Panel({
+  panelRef,
   event,
   check,
   options,
@@ -84,25 +115,29 @@ export function DecisionPanel({
   onOpenReject: () => void;
   onCloseReject: () => void;
   onReject: (reason: RejectReason) => void;
+  panelRef?: React.ForwardedRef<HTMLElement>;
 }) {
   const confirming = options.shown.find((o) => o.action.id === confirmFor) ?? null;
+  const [details, setDetails] = useState(false);
 
   return (
     <aside
+      ref={panelRef}
       aria-label="Decision"
-      className="flex min-h-0 flex-col overflow-y-auto border-t border-line bg-surface xl:border-t-0"
+      className="flex flex-col border-t border-line bg-surface max-xl:scroll-mt-0 xl:min-h-0 xl:overflow-y-auto xl:border-t-0"
     >
-      <div className="border-b border-line px-4 py-3.5">
-        <h2 className="text-[14px] font-medium text-text">Your decision</h2>
-        <p className="mt-1.5 text-[12px] leading-relaxed text-muted">
-          {check.verification.status === "checking"
-            ? "Reading the dock schedule. Final actions wait until it is read."
-            : check.verification.status === "conflict"
-              ? "Options are ordered by what the dock schedule supports. The agent's recommendation is marked, not promoted."
-              : check.verification.status === "unavailable"
-                ? "Nothing could be verified, so the least consequential options come first."
-                : "The agent's recommendation comes first. Nothing the console checked contradicts it."}
-        </p>
+      <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3">
+        <h2 tabIndex={-1} className="text-[14px] font-medium text-text outline-none">Your decision</h2>
+        {!confirming && (
+          <button
+            type="button"
+            aria-expanded={details}
+            onClick={() => setDetails((d) => !d)}
+            className="rounded-[4px] px-1.5 py-1 text-[12px] text-dim underline decoration-line-strong underline-offset-4 hover:text-text"
+          >
+            {details ? "Fewer details" : "What each option does"}
+          </button>
+        )}
       </div>
 
       {confirming ? (
@@ -145,7 +180,7 @@ export function DecisionPanel({
                           : o.action.label}
                       </span>
                       {shortcuts && (
-                        <kbd className={`font-mono text-[11px] ${primary ? "opacity-70" : "text-muted"}`}>
+                        <kbd className={`font-mono text-[11px] max-lg:hidden ${primary ? "opacity-70" : "text-muted"}`}>
                           {o.n}
                         </kbd>
                       )}
@@ -164,14 +199,7 @@ export function DecisionPanel({
                       id={`opt-${o.action.id}`}
                       className={`mt-1.5 block text-[12px] leading-relaxed ${primary ? "text-white/80" : "text-muted"}`}
                     >
-                      {o.action.consequence} {costSentence(o, now)}
-                      {o.friction === "hold" && " Press and hold to commit."}
-                      {o.friction === "reason-and-type" &&
-                        " Asks for a reason and the plate before it runs."}
-                      {o.friction === "reason" && " Asks for a reason before it runs."}
-                      {o.friction === "wait" && " Available once the dock schedule is read."}
-                      {o.friction === "observe" &&
-                        " The camera's view of the vehicle is too old. Asks for a fresh look first."}
+                      {details ? `${o.action.consequence} ${costSentence(o, now)}` : shortCost(o, now)}
                     </span>
                   </button>
                 </li>
@@ -205,7 +233,7 @@ export function DecisionPanel({
           <span className="flex items-baseline justify-between gap-3">
             <span>Reject: take no action</span>
             {shortcuts && (
-              <kbd className="font-mono text-[11px] text-muted">{rejectOpen ? "esc" : "0"}</kbd>
+              <kbd className="font-mono text-[11px] text-muted max-lg:hidden">{rejectOpen ? "esc" : "0"}</kbd>
             )}
           </span>
         </button>
@@ -222,7 +250,7 @@ export function DecisionPanel({
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="text-[13px] text-text">{reason.label}</span>
                     {shortcuts && (
-                      <kbd className="font-mono text-[11px] text-muted">{reason.key}</kbd>
+                      <kbd className="font-mono text-[11px] text-muted max-lg:hidden">{reason.key}</kbd>
                     )}
                   </span>
                   <span className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -238,10 +266,7 @@ export function DecisionPanel({
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-[12px] leading-relaxed text-muted">
-            Closes this proposal without acting. Asks which of {event.rejectReasons.length}{" "}
-            reasons applies. Monitoring stays on.
-          </p>
+          <p className="mt-2 text-[12px] leading-relaxed text-muted">Closes the proposal. Monitoring stays on.</p>
         )}
       </div>
     </aside>

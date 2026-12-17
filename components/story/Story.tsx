@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { UndoCountdown } from "../DecisionStrip";
+import { UndoCountdown, UNDO_SECONDS } from "../DecisionStrip";
 import { CameraFrame } from "./CameraFrame";
 import { useGuided } from "./useGuided";
 import type { Guided } from "./useGuided";
@@ -18,7 +18,6 @@ import type { Reversibility } from "@/lib/types";
 
 const AUTHOR = { name: "Karunakar Kadari", url: "https://www.uxkaka.com" };
 const CONSOLE = "/console?event=evt-2291";
-const UNDO_SECONDS = 10;
 
 /** Why someone would go ahead anyway. PROTOTYPE ASSUMPTION: unresearched. */
 const AGAINST = [
@@ -95,7 +94,7 @@ export function Story({ initial = "open" }: { initial?: "open" | "evidence" }) {
                 }
                 className="aspect-[16/8] w-full sm:aspect-[16/9]"
               />
-              <Freshness g={g} />
+              {g.step !== "open" && <Freshness g={g} />}
             </div>
 
             <div className={g.step === "open" ? "px-5 pt-4 pb-5 sm:p-6" : "p-5 sm:p-6"} aria-live="polite">
@@ -246,11 +245,14 @@ function Bar({ label, value, width, tone }: { label: string; value: string; widt
  */
 function useSettledPointer() {
   const [moved, setMoved] = useState(false);
+  const movedRef = useRef(false);
   const mountedAt = useRef(0);
   useEffect(() => {
     mountedAt.current = Date.now();
     function onMove(e: PointerEvent) {
-      if (e.pointerType === "mouse" || e.pointerType === "pen") setMoved(true);
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+      movedRef.current = true;
+      setMoved(true);
     }
     window.addEventListener("pointermove", onMove);
     return () => window.removeEventListener("pointermove", onMove);
@@ -259,7 +261,7 @@ function useSettledPointer() {
     if (e.detail === 0) return true; // keyboard
     const pointerType = (e.nativeEvent as PointerEvent).pointerType;
     if (pointerType === "touch") return Date.now() - mountedAt.current > 400;
-    return moved && Date.now() - mountedAt.current > 250;
+    return movedRef.current && Date.now() - mountedAt.current > 250;
   };
   return { settled: moved, allow };
 }

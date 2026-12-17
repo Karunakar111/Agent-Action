@@ -21,8 +21,8 @@ export function AppHeader() {
   const [asking, setAsking] = useState(false);
 
   return (
-    <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-surface px-4 py-2.5">
-      <div className="flex items-baseline gap-3">
+    <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 border-b border-line bg-surface px-4 py-2.5 lg:flex-nowrap">
+      <div className="flex items-baseline gap-3 whitespace-nowrap">
         <span className="text-[15px] font-semibold tracking-[-0.01em] text-text">
           Agent Action
         </span>
@@ -30,16 +30,16 @@ export function AppHeader() {
         <span className="text-[13px] text-dim">{SITE.name}</span>
       </div>
 
-      <dl className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px]">
-        <Stat label="Cameras">
+      <dl className="flex items-center gap-x-5 text-[12px] whitespace-nowrap">
+        <Stat label="Cameras" hide="max-[1439px]:hidden">
           <span
             aria-hidden="true"
             className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-primary align-middle"
           />
           {SITE.cameras} online
         </Stat>
-        <Stat label="Operator">{SITE.operator}</Stat>
-        <Stat label="Shift">
+        <Stat label="Operator" hide="max-lg:hidden">{SITE.operator}</Stat>
+        <Stat label="Shift" hide="max-[1439px]:hidden">
           <span className="font-mono">
             {SITE.shift.from}–{SITE.shift.to}
           </span>
@@ -51,7 +51,7 @@ export function AppHeader() {
         </Stat>
       </dl>
 
-      <nav aria-label="Sections" className="ml-auto flex items-center gap-1">
+      <nav aria-label="Sections" className="flex flex-wrap items-center gap-1 whitespace-nowrap max-lg:-ml-2.5 max-lg:w-full lg:ml-auto">
         <Tab href="/console" current={path === "/console"}>
           Review queue
         </Tab>
@@ -80,33 +80,34 @@ export function AppHeader() {
             <button
               type="button"
               onClick={() => setAsking(true)}
-              className="ml-2 rounded-[4px] px-2.5 py-1.5 text-[12px] text-dim hover:text-text"
+              className="rounded-[4px] px-2.5 py-1.5 text-[12px] text-dim hover:text-text lg:ml-2"
             >
-              Restart simulation
+              Restart<span className="max-sm:hidden"> simulation</span>
             </button>
           ))}
         <button
           type="button"
           aria-pressed={shortcuts}
           onClick={() => setShortcuts(!shortcuts)}
-          className="ml-2 rounded-[4px] border border-line px-2.5 py-1.5 text-[12px] text-dim hover:text-text"
+          className="ml-2 rounded-[4px] max-lg:hidden border border-line px-2.5 py-1.5 text-[12px] text-dim hover:text-text"
         >
           Keyboard shortcuts: {shortcuts ? "on" : "off"}
         </button>
         <Link
           href="/"
-          className="ml-1 rounded-[4px] px-2.5 py-1.5 text-[13px] text-muted hover:text-text"
+          className="ml-auto rounded-[4px] px-2.5 py-1.5 text-[13px] text-muted hover:text-text lg:ml-1"
         >
-          Exit prototype
+          Exit<span className="max-sm:hidden"> prototype</span>
         </Link>
       </nav>
     </header>
   );
 }
 
-function Stat({ label, children }: { label: string; children: React.ReactNode }) {
+/** Secondary stats give way on narrower screens so the header stays one row on desktop. */
+function Stat({ label, hide = "", children }: { label: string; hide?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-baseline gap-1.5">
+    <div className={`flex items-baseline gap-1.5 ${hide}`}>
       <dt className="text-muted">{label}</dt>
       <dd className="text-dim">{children}</dd>
     </div>
@@ -147,7 +148,7 @@ export function PrototypeFooter() {
       <span>Prototype. Fixture data, no live cameras.</span>
       <Link
         href="/states"
-        className="underline decoration-line-strong underline-offset-2 hover:text-dim"
+        className="max-sm:hidden underline decoration-line-strong underline-offset-2 hover:text-dim"
       >
         Prototype state map
       </Link>

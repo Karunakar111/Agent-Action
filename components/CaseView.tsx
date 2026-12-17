@@ -8,7 +8,7 @@ import { useCaseControls } from "./useCaseControls";
 import { BAND_WORDS, CaseStatusChip } from "./StatusChip";
 import { CameraFrame } from "./story/CameraFrame";
 import { frameFor } from "@/lib/evidence";
-import { formatClock, formatClockSeconds, formatDay, formatDuration, formatWait } from "@/lib/time";
+import { formatClock, formatClockSeconds, formatDay, formatDuration } from "@/lib/time";
 import { sentenceOf } from "@/lib/trail";
 import type { CrossCheck, TriageEvent, Verification } from "@/lib/types";
 
@@ -47,13 +47,20 @@ export function CaseView({
     focusRequest,
     shortcuts,
   } = useConsole();
-  const [reasoningOpen, setReasoningOpen] = useState(check.actionBand !== "clear");
-  // How much reasoning stands without a click is set once, when the case
-  // opens. If the evidence changes later, what the operator expanded stays.
-  const [reasoningLead] = useState(check.actionBand === "clear" ? 1 : 99);
+  // Whether the reasoning starts open is decided once, when the schedule
+  // check first settles: while it loads, the band is still the agent's own.
+  // After that, evidence changes never fold or unfold it, and anything the
+  // operator chose stands.
+  const settled = check.verification.status !== "checking";
+  const [firstBand, setFirstBand] = useState<string | null>(settled ? check.actionBand : null);
+  if (firstBand === null && settled) setFirstBand(check.actionBand);
+  const [reasoningChoice, setReasoningChoice] = useState<boolean | null>(null);
+  const reasoningOpen = reasoningChoice ?? (firstBand !== null && firstBand !== "clear");
   const controls = useCaseControls({ event, check, reasoningFailed, openReject, openConfirm });
   const { rejectOpen, confirmFor, retrying, retryReasoning, commit, pick } = controls;
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const caseRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
 
   // After a decision the case the operator was in has gone. Focus moves to
@@ -74,12 +81,13 @@ export function CaseView({
     <div
       id="case"
       tabIndex={-1}
-      className="grid min-h-0 flex-1 grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-1"
+      ref={caseRef}
+      className="min-h-0 flex-1 max-xl:overflow-y-auto xl:grid xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-1"
     >
-      <section aria-label="Event evidence" className="flex min-h-0 flex-col xl:border-r xl:border-line">
-        <CaseHeader event={event} check={check} now={now} headingRef={headingRef} />
+      <section aria-label="Event evidence" className="flex flex-col xl:min-h-0 xl:border-r xl:border-line">
+        <CaseHeader event={event} check={check} headingRef={headingRef} />
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
           {notice && (
             <p
               ref={noticeRef}
@@ -107,7 +115,7 @@ export function CaseView({
                     : null
                 }
                 sizes="760px"
-                className="aspect-[16/6.6] w-full"
+                className="aspect-[16/9] w-full sm:aspect-[16/6.6]"
               />
             ) : (
               <div className="bg-sunken p-1">
@@ -145,11 +153,11 @@ export function CaseView({
 
           <Reasoning
             lines={event.reasoning}
-            lead={reasoningLead}
+            lead={1}
             failed={reasoningFailed}
             retrying={retrying}
             open={reasoningOpen}
-            onToggle={() => setReasoningOpen((v) => !v)}
+            onToggle={() => setReasoningChoice(!reasoningOpen)}
             onRetry={retryReasoning}
           />
 
@@ -181,7 +189,10 @@ export function CaseView({
         </div>
       </section>
 
+      <JumpToDecision root={caseRef} target={panelRef} count={options.shown.length} />
+
       <DecisionPanel
+        ref={panelRef}
         event={event}
         check={check}
         options={options}
@@ -200,6 +211,52 @@ export function CaseView({
         onCloseReject={controls.closeReject}
         onReject={controls.reject}
       />
+    </div>
+  );
+}
+
+/**
+ * Below 1280px the decision sits under the evidence. Until it is on screen,
+ * a bar at the bottom says it is there and takes you to it. It never makes
+ * the decision itself.
+ */
+function JumpToDecision({
+  root,
+  target,
+  count,
+}: {
+  root: React.RefObject<HTMLDivElement | null>;
+  target: React.RefObject<HTMLElement | null>;
+  count: number;
+}) {
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    const el = target.current;
+    if (!el || !root.current) return;
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), {
+      root: root.current,
+      threshold: 0,
+      rootMargin: "0px 0px -64px 0px",
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [root, target]);
+  return (
+    <div className={`sticky bottom-0 z-10 xl:hidden ${inView ? "invisible h-0" : ""}`}>
+      <div className="border-t border-line bg-surface px-4 py-2.5">
+        <button
+          type="button"
+          tabIndex={inView ? -1 : 0}
+          onClick={() => {
+            target.current?.scrollIntoView({ block: "start" });
+            target.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+          }}
+          className="flex min-h-[44px] w-full items-center justify-between rounded-[4px] border border-line-strong bg-raised px-3.5 text-left text-[14px] text-text"
+        >
+          <span>Your decision</span>
+          <span className="text-[13px] text-dim">{count} options and reject</span>
+        </button>
+      </div>
     </div>
   );
 }
@@ -237,12 +294,10 @@ export function PresenceLine({
 function CaseHeader({
   event,
   check,
-  now,
   headingRef,
 }: {
   event: TriageEvent;
   check: CrossCheck;
-  now: string;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
 }) {
   return (
@@ -258,8 +313,10 @@ function CaseHeader({
         <CaseStatusChip check={check} />
         <span className="font-mono text-[12px] text-muted">{event.id.toUpperCase()}</span>
       </div>
-      <dl className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[12px]">
-        <Fact label="Location">{event.zone}, {event.camera}</Fact>
+      <dl className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[12px] [&>div:not(:first-child)]:max-sm:hidden">
+        <div className="text-dim">
+          {event.zone}, {event.camera}
+        </div>
         <Fact label="Stopped">
           <span className="tabular-nums">{formatClock(event.arrivedAt)}</span>
         </Fact>
@@ -268,12 +325,6 @@ function CaseHeader({
         </Fact>
         <Fact label="Recommended">
           <span className="tabular-nums">{formatClock(event.recommendedAt)}</span>
-        </Fact>
-        <Fact label="Latest frame">
-          <span className="tabular-nums">{formatClockSeconds(event.lastSeenAt)}</span>
-        </Fact>
-        <Fact label="Waiting">
-          <span className="tabular-nums">{formatWait(event.recordedAt, now)}</span>
         </Fact>
       </dl>
     </header>
@@ -338,21 +389,28 @@ function Evidence({
       <p className="mt-2 text-[12.5px] text-muted">
         {v.retrievedAt
           ? `Read at ${formatClockSeconds(v.retrievedAt)}${agoText(v.retrievedAt, now)}. Read again when you decide.`
-          : "Not read yet."}{" "}
+          : "Not read yet."}
+      </p>
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
         {v.record && (
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="underline underline-offset-2 hover:text-text">
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            className="rounded-[4px] px-1.5 py-1 text-dim underline decoration-line-strong underline-offset-4 hover:text-text"
+          >
             {open ? "Hide the record" : `Show record ${v.record.id}`}
           </button>
-        )}{" "}
+        )}
         <button
           type="button"
           onClick={onRecheck}
           disabled={v.status === "checking"}
-          className="underline underline-offset-2 hover:text-text disabled:opacity-50"
+          className="rounded-[4px] border border-line-strong px-2.5 py-1 text-dim hover:border-primary hover:text-text disabled:opacity-50"
         >
           {v.status === "checking" ? "Reading…" : "Read the schedule again"}
         </button>
-      </p>
+      </div>
       {v.stale && (
         <p className="mt-1.5 text-[12.5px] text-warn-strong">
           This read is more than 2 minutes old. Read it again before relying on it.
