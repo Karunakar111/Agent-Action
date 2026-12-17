@@ -88,8 +88,8 @@ export default function Page() {
             for more than five minutes gets towed, so the agent recommends a tow.
           </p>
           <p>
-            Forty minutes earlier, a dock supervisor released that same trailer as a
-            scheduled delivery. It is allowed to be there until 14:30.
+            Twenty-two minutes earlier, another operator, M. Reyes, released that same
+            trailer as a scheduled delivery. Permit 4471 allows it there until 14:30.
           </p>
           <p>
             The agent cannot know this. It reads the lane; the permission lives in a log it

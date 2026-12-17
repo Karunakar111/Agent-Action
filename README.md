@@ -15,8 +15,8 @@ A trailer is stationary across a fire lane. It has been there six minutes; the
 site rule trips a tow at five. The agent is looking straight at it and is not
 confused: **detection is clear, and it is right.**
 
-Twenty-two minutes earlier, an operator released that same plate as a scheduled
-delivery. Permit 4471 covers the lane until 14:30 — eighteen more minutes.
+Twenty-two minutes earlier (13:50), another operator, M. Reyes, released that same
+plate as a scheduled delivery. Permit 4471 covers the lane until 14:30 — eighteen more minutes.
 
 The agent cannot know this. It watches cameras. It has never seen a permit.
 
