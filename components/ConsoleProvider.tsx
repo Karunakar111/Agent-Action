@@ -180,10 +180,17 @@ export function ConsoleProvider({
 
   /* ---- the queue ---- */
 
+  /**
+   * The queue is the risk order, fixed when the session starts, plus what
+   * has been decided and which case is open. Opening a case never moves it:
+   * the guided link can open the trailer while the person in bay 4 stays
+   * first in the queue.
+   */
   const [queue, setQueue] = useState<string[]>(() =>
     prioritise(events, SITE.now, deadlinesFor(events, schedule, "valid")).map((p) => p.event.id),
   );
-  const [cursor, setCursor] = useState(0);
+  const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
+  const [selected, setSelected] = useState<string | null>(null);
   const [committed, setCommitted] = useState<TrailEntry[]>([]);
   const [strip, setStrip] = useState<Strip | null>(null);
   const [held, setHeld] = useState<{ event: TriageEvent; entry: TrailEntry } | null>(null);
@@ -195,7 +202,9 @@ export function ConsoleProvider({
   const [focusRequest, setFocusRequest] = useState(0);
   const lastCommit = useRef(0);
 
-  const event = held?.event ?? byId.get(queue[cursor] ?? "");
+  const pending = useMemo(() => queue.filter((id) => !decided.has(id)), [decided, queue]);
+  const currentId = held?.event.id ?? (selected && pending.includes(selected) ? selected : pending[0]);
+  const event = held?.event ?? byId.get(currentId ?? "");
   const entries = useMemo(() => [...seed, ...committed], [seed, committed]);
 
   /* ---- reading the dock schedule ---- */
@@ -354,13 +363,16 @@ export function ConsoleProvider({
       const entry = entryFor(outcome);
       const reversibility = reversibilityOf(outcome);
 
+      setDecided((d) => new Set(d).add(ev.id));
+
       if (reversibility === "final") {
         commit(entry);
         setHeld({ event: ev, entry });
         return;
       }
 
-      setCursor((i) => i + 1);
+      // The next case is the first still owed, in risk order.
+      setSelected(null);
       setFocusRequest((n) => n + 1);
 
       if (reversibility === "reversible") {
@@ -449,17 +461,18 @@ export function ConsoleProvider({
   const undo = useCallback(() => {
     if (strip?.kind !== "reversible") return;
     const undoneOn = strip.outcome.event;
-    const from = queue.indexOf(undoneOn.id);
-    if (from === -1) return;
-    const rest = queue.filter((id) => id !== undoneOn.id);
-    const stay = from < cursor ? cursor - 1 : cursor;
-    const at = Math.min(stay + 1, rest.length);
-    setQueue([...rest.slice(0, at), undoneOn.id, ...rest.slice(at)]);
-    setCursor(stay);
+    // The case is owed again, back in its place in the risk order. The
+    // operator stays on the case they are reading.
+    setDecided((d) => {
+      const n = new Set(d);
+      n.delete(undoneOn.id);
+      return n;
+    });
+    if (currentId) setSelected(currentId);
     setRequeued((r) => ({ ...r, [undoneOn.id]: tookLabelOf(strip.entry) }));
     commit(reversedEntry(strip.entry, nowAt()));
     setStrip({ kind: "undone", where: strip.where });
-  }, [commit, cursor, nowAt, queue, strip]);
+  }, [commit, currentId, nowAt, strip]);
 
   const correct = useCallback(
     (entryId: string) => {
@@ -480,7 +493,7 @@ export function ConsoleProvider({
   const next = useCallback(() => {
     setHeld(null);
     setNotice(null);
-    setCursor((i) => i + 1);
+    setSelected(null);
     setFocusRequest((n) => n + 1);
   }, []);
 
@@ -490,40 +503,36 @@ export function ConsoleProvider({
 
   const rail = useMemo(() => {
     const deadlines = deadlinesFor(events, schedule, scenario, now);
-    return queue.flatMap((id, i) => {
+    return queue.flatMap((id) => {
       const ev = byId.get(id);
       if (!ev) return [];
       const placed = prioritise([ev], now, deadlines)[0];
       // The rail shows the console's last finding for each case. A case not
       // yet opened has not been checked, and says so through its band.
       const chk = crossCheck(ev, verificationFor(ev, now), entries);
-      return [{ placed, done: i < cursor, current: i === cursor, check: chk }];
+      return [{ placed, done: decided.has(id) && id !== held?.event.id, current: id === currentId, check: chk }];
     });
-  }, [byId, cursor, entries, events, now, queue, scenario, schedule, verificationFor]);
+  }, [byId, currentId, decided, entries, events, held, now, queue, scenario, schedule, verificationFor]);
 
   const moveBrowse = useCallback(
     (delta: number) => {
-      const pending = queue.slice(cursor);
       if (pending.length === 0) return;
-      const from = browsing ? pending.indexOf(browsing) : 0;
+      const from = browsing ? pending.indexOf(browsing) : Math.max(0, pending.indexOf(currentId ?? ""));
       const to = Math.min(Math.max((from < 0 ? 0 : from) + delta, 0), pending.length - 1);
       setBrowsing(pending[to] ?? null);
     },
-    [browsing, cursor, queue],
+    [browsing, currentId, pending],
   );
 
+  /** Opens a case where it stands. The queue order does not change. */
   const openAt = useCallback(
     (id: string) => {
-      setQueue((q) => {
-        const at = q.indexOf(id);
-        if (at < 0 || at < cursor) return q;
-        const rest = q.filter((x) => x !== id);
-        return [...rest.slice(0, cursor), id, ...rest.slice(cursor)];
-      });
+      if (decided.has(id) || held) return;
+      setSelected(id);
       setBrowsing(null);
       setNotice(null);
     },
-    [cursor],
+    [decided, held],
   );
 
   /* ---- linked states ---- */
@@ -598,9 +607,9 @@ export function ConsoleProvider({
       const ids = prioritise(events, start, deadlinesFor(events, schedule, sc, start)).map(
         (p) => p.event.id,
       );
-      const q = first && ids.includes(first) ? [first, ...ids.filter((x) => x !== first)] : ids;
-      setQueue(q);
-      setCursor(name === "empty" ? q.length : 0);
+      setQueue(ids);
+      setDecided(name === "empty" ? new Set(ids) : new Set());
+      setSelected(first && ids.includes(first) ? first : null);
 
       // Outcome states drive the same machinery the keyboard does, against a
       // schedule read made at the linked time.
@@ -680,7 +689,7 @@ export function ConsoleProvider({
     presence,
     lookAgain,
     held,
-    waiting: queue.length - cursor - (held ? 1 : 0),
+    waiting: pending.length,
     requeued: event ? requeued[event.id] : undefined,
     rail,
     browsing,

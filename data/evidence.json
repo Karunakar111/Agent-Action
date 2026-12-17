@@ -1,0 +1,42 @@
+{
+  "_about": "Camera frames shown as evidence. Replace a frame by changing src and capturedAt, then the box (the subject's bounds) and anchor (where the booking annotation attaches), all in percent of the image. scripts/render-cctv.py rewrites box and zone for the simulated frame.",
+  "frames": {
+    "evt-2291": {
+      "src": "/evidence/dock-03-simulated.jpg",
+      "width": 1920,
+      "height": 1080,
+      "camera": "DOCK-03",
+      "capturedAt": "2026-08-04T14:25:40Z",
+      "simulated": true,
+      "alt": "Simulated view from Dock camera 3: a trailer with its tractor unit, stationary inside the painted Loading Zone C markings, beside trailers backed into the dock bays.",
+      "box": {
+        "left": 42.37,
+        "top": 32.81,
+        "width": 31.62,
+        "height": 44.04
+      },
+      "anchor": {
+        "x": 58.18,
+        "y": 32.81
+      },
+      "zone": [
+        [
+          31.38,
+          81.22
+        ],
+        [
+          43.8,
+          89.94
+        ],
+        [
+          75.89,
+          48.06
+        ],
+        [
+          67.7,
+          45.86
+        ]
+      ]
+    }
+  }
+}

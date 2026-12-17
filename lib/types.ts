@@ -116,8 +116,12 @@ export interface TriageEvent {
   id: string;
   camera: string;
   zone: string;
-  /** Detection time: when the agent saw it. Not when anyone decided. */
+  /** When the subject arrived or stopped: the start of what the camera tracked. */
+  arrivedAt: string;
+  /** Detection time: when the event crossed the rule's threshold. */
   recordedAt: string;
+  /** When the agent made its recommendation. Durations in its words are as of this time. */
+  recommendedAt: string;
   /** The camera's latest frame still showing the subject. Tracking time, not detection time. */
   lastSeenAt: string;
   plate: string;
@@ -160,6 +164,22 @@ export interface DockSchedule {
   system: string;
   owner: string;
   records: ScheduleRecord[];
+}
+
+/** A camera frame shown as evidence. See data/evidence.json. */
+export interface EvidenceFrame {
+  src: string;
+  width: number;
+  height: number;
+  camera: string;
+  /** The frame's own time. The on-screen timestamp shows exactly this. */
+  capturedAt: string;
+  simulated: boolean;
+  alt: string;
+  /** The subject's bounds, in percent of the image. */
+  box: { left: number; top: number; width: number; height: number };
+  /** Where the booking annotation attaches, in percent of the image. */
+  anchor: { x: number; y: number };
 }
 
 /** One read of the dock schedule by the console. */

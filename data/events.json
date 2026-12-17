@@ -3,7 +3,9 @@
     "id": "evt-2291",
     "camera": "Dock camera 3",
     "zone": "Loading Zone C",
-    "recordedAt": "2026-08-04T14:12:00Z",
+    "arrivedAt": "2026-08-04T14:19:00Z",
+    "recordedAt": "2026-08-04T14:24:00Z",
+    "recommendedAt": "2026-08-04T14:25:00Z",
     "plate": "T-4471-K",
     "policy": {
       "id": "LZ-03",
@@ -120,7 +122,9 @@
     "id": "evt-2292",
     "camera": "Gate camera 1",
     "zone": "Main gate",
+    "arrivedAt": "2026-08-04T14:17:00Z",
     "recordedAt": "2026-08-04T14:19:00Z",
+    "recommendedAt": "2026-08-04T14:19:20Z",
     "plate": "R-2208-M",
     "policy": {
       "id": "GA-02",
@@ -205,7 +209,9 @@
     "id": "evt-2293",
     "camera": "Dock camera 5",
     "zone": "Bay 4",
+    "arrivedAt": "2026-08-04T14:23:20Z",
     "recordedAt": "2026-08-04T14:24:00Z",
+    "recommendedAt": "2026-08-04T14:24:05Z",
     "plate": "—",
     "policy": {
       "id": "BY-11",

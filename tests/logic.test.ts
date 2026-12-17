@@ -5,6 +5,7 @@ import { OBSERVATION_FRESH_SECONDS, crossCheck, checkAtCommit, optionsFor, prese
 import { readSchedule } from "../lib/schedule";
 import type { ScheduleScenario } from "../lib/schedule";
 import { prioritise } from "../lib/priority";
+import { SITE } from "../lib/site";
 import { correctionFor, entryFor, reversedEntry, sentenceOf } from "../lib/trail";
 import type { DockSchedule, TrailEntry, TriageEvent } from "../lib/types";
 
@@ -53,12 +54,12 @@ test("valid exception: conflict, confidence lowered, tow listed last and never p
 test("expired exception: rule applies again, record-dependent option withheld", () => {
   const { v, check, options } = at(zone, T("14:26:00"), "expired");
   assert.equal(v.status, "expired");
-  assert.equal(v.endedSecondsAgo, 360);
+  assert.equal(v.endedSecondsAgo, 240);
   assert.equal(check.actionBand, "clear");
   assert.equal(check.lowered, false);
   assert.deepEqual(ids(options), ["tow", "radio"]);
   assert.equal(options.withheld[0].action.id, "hold");
-  assert.match(options.withheld[0].reason, /ended at 14:20/);
+  assert.match(options.withheld[0].reason, /ended at 14:22/);
   assert.equal(friction(options, "tow"), "hold", "final with nothing against it still needs a hold");
   assert.equal(options.primary, null, "a final action is never the primary button");
 });
@@ -69,7 +70,7 @@ test("exception expiring during review: judged at decision time, not detection t
   assert.equal(before.v.secondsLeft, 10);
 
   const after = at(zone, T("14:30:00"));
-  assert.equal(after.v.status, "expired", "valid at detection (14:12) is not valid at 14:30");
+  assert.equal(after.v.status, "expired", "valid at detection (14:24) is not valid at 14:30");
 
   const hold = before.options.shown.find((s) => s.action.id === "hold")!.action;
   const blocked = checkAtCommit(hold, before.v, after.v);
@@ -148,8 +149,9 @@ test("waiting raises a routine event one tier, never above safety", () => {
   assert.equal(gatePlace.tier, "operational");
   assert.match(gatePlace.why, /moved up/);
   assert.equal(placed[0].event.id, "evt-2293");
-  // Same tier now: the loading zone was detected earlier, so it stays ahead.
-  assert.deepEqual(placed.map((p) => p.event.id), ["evt-2293", "evt-2291", "evt-2292"]);
+  // Same tier now, no deadline: the gate van was detected earlier (14:19
+  // against 14:24), so it has waited longer and goes first.
+  assert.deepEqual(placed.map((p) => p.event.id), ["evt-2293", "evt-2292", "evt-2291"]);
 
   const veryOld = { ...gate, id: "evt-old", recordedAt: T("12:00:00") };
   const order = prioritise([bay, zone, veryOld], T("14:26:00")).map((p) => p.event.id);
@@ -179,7 +181,7 @@ test("timestamps: detection, schedule read, decision and execution are kept apar
     verification: v,
   });
   assert.equal(entry.at, T("14:26:31"), "decision time, not detection time");
-  assert.equal(entry.detectedAt, T("14:12:00"));
+  assert.equal(entry.detectedAt, T("14:24:00"));
   assert.equal(entry.evidence?.retrievedAt, T("14:26:04"));
   assert.equal(entry.executesAt, "2026-08-04T14:32:31.000Z");
   assert.match(sentenceOf(entry), /dock schedule had nothing/);
@@ -274,4 +276,58 @@ test("honouring a booking records it as the supporting evidence, with no reason 
   });
   assert.equal(entry.honours?.recordId, "D-4471");
   assert.match(sentenceOf(entry), /follows booking D-4471/);
+});
+
+/* ---- timeline consistency (phase 3B) ---- */
+
+const evidence = load("evidence.json") as { frames: Record<string, { capturedAt: string; box: object; anchor: object }> };
+const mins = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 60000;
+const secs = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 1000;
+
+test("timeline: arrival, detection, recommendation and latest frame are in order, all before review", () => {
+  for (const e of events) {
+    assert.ok(e.arrivedAt < e.recordedAt, `${e.id} arrives before it is detected`);
+    assert.ok(e.recordedAt <= e.recommendedAt, `${e.id} is detected before the agent recommends`);
+    assert.ok(e.recommendedAt <= e.lastSeenAt, `${e.id} latest frame is after the recommendation`);
+    assert.ok(e.lastSeenAt <= SITE.now, `${e.id} latest frame is before review starts`);
+  }
+});
+
+test("timeline: durations in the agent's words match its recommendation time", () => {
+  for (const e of events) {
+    const m = e.detection.summary.match(/(\d+) (min|s)$/);
+    assert.ok(m, `${e.id} summary ends with a duration`);
+    const stated = m![2] === "min" ? Number(m![1]) : Number(m![1]) / 60;
+    const measured = e.id === "evt-2291" ? mins(e.arrivedAt, e.recommendedAt) : mins(e.arrivedAt, e.recordedAt);
+    assert.equal(stated, measured, `${e.id}: "${e.detection.summary}"`);
+  }
+  assert.equal(mins(zone.arrivedAt, zone.recommendedAt), 6, "six minutes when the agent recommended");
+  assert.ok(zone.reasoning.some((l) => l.includes("6 minutes")));
+});
+
+test("timeline: the loading zone story is coherent at review time", () => {
+  assert.equal(mins(zone.recordedAt, SITE.now), 2, "waiting since detection");
+  assert.equal(mins(zone.arrivedAt, SITE.now), 7, "stationary in total at review");
+  const v = verify(zone, readSchedule(schedule, zone.plate, zone.zone), zone.recommendedAt, zone.recommendedAt);
+  assert.equal(v.status, "conflict", "the booking was already valid when the agent recommended");
+  const rec = schedule.records.find((r) => r.id === "D-4471")!;
+  assert.ok(rec.validFrom <= zone.arrivedAt && zone.arrivedAt < rec.validUntil, "the booking covers the arrival");
+});
+
+test("timeline: each evidence frame's on-screen time is the event's latest frame", () => {
+  for (const [id, frame] of Object.entries(evidence.frames)) {
+    const e = events.find((x) => x.id === id)!;
+    assert.equal(frame.capturedAt, e.lastSeenAt, `${id} frame time`);
+    assert.ok(frame.box && frame.anchor, `${id} has detection geometry`);
+  }
+});
+
+test("timeline: decision and execution times follow the review", () => {
+  const { v, check, options } = at(zone, T("14:26:20"), "missing", T("14:26:01"));
+  const tow = options.shown.find((s) => s.action.id === "tow")!.action;
+  const entry = entryFor({ event: zone, decision: "approve", action: tow, band: check.actionBand, at: T("14:26:20"), verification: v, seenAt: zone.lastSeenAt });
+  assert.ok(entry.at >= SITE.now && entry.at > entry.detectedAt!);
+  assert.equal(secs(entry.at, entry.executesAt!), 360);
+  assert.ok(entry.evidence!.retrievedAt! <= entry.at);
+  assert.equal(entry.seenAt, zone.lastSeenAt);
 });

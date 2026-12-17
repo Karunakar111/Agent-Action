@@ -131,7 +131,7 @@ export function DecisionStrip({
         ) : (
           <>
             <p aria-live="polite" className="flex-1 text-[13px] text-dim">
-              Undone. Nothing was sent. The case is back in the queue, next up.
+              Undone. Nothing was sent. The case is back in the queue in its place.
             </p>
             <Dismiss onDismiss={onDismiss} />
           </>

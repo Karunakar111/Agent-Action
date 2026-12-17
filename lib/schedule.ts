@@ -16,7 +16,7 @@ import type { DockSchedule, Lookup, ScheduleRecord } from "./types";
 export type ScheduleScenario =
   /** The exception is on file and valid until 14:30. The default. */
   | "valid"
-  /** The exception was booked but ended at 14:20, before anyone decided. */
+  /** The booking ended at 14:22: after the trailer arrived, before the agent recommended. */
   | "expired"
   /** Nothing on file for this vehicle. */
   | "missing"
@@ -58,7 +58,7 @@ export function readSchedule(
   return { kind: "found", record: scenario === "expired" ? expire(record) : record };
 }
 
-/** The same booking, ended at 14:20: valid when the agent saw it, not when anyone decides. */
+/** The same booking, ended at 14:22: valid when the trailer arrived, not when anyone decides. */
 function expire(record: ScheduleRecord): ScheduleRecord {
-  return { ...record, validUntil: "2026-08-04T14:20:00Z" };
+  return { ...record, validUntil: "2026-08-04T14:22:00Z" };
 }

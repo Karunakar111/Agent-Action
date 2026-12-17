@@ -297,4 +297,15 @@ geo = {
 }
 with open(os.path.join(OUT, "dock-03-geometry.json"), "w") as f:
     json.dump(geo, f, indent=2)
+# Keep the interface's evidence config in step with the render.
+cfg_path = os.path.join(os.path.dirname(__file__), "..", "data", "evidence.json")
+with open(cfg_path) as f:
+    cfg = json.load(f)
+frame = cfg["frames"]["evt-2291"]
+frame["box"] = geo["box"]
+frame["zone"] = geo["zone"]
+frame["anchor"] = {"x": round(geo["box"]["left"] + geo["box"]["width"] * 0.5, 2), "y": geo["box"]["top"]}
+with open(cfg_path, "w") as f:
+    json.dump(cfg, f, indent=2)
+    f.write("\n")
 print(json.dumps(geo))
