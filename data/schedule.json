@@ -1,0 +1,27 @@
+{
+  "system": "Dock schedule",
+  "owner": "Dock office",
+  "records": [
+    {
+      "id": "D-4471",
+      "plate": "T-4471-K",
+      "kind": "Scheduled delivery exception",
+      "zone": "Loading Zone C",
+      "validFrom": "2026-08-04T13:50:00Z",
+      "validUntil": "2026-08-04T14:30:00Z",
+      "bookedBy": "S. Adeyemi, dock office",
+      "bookedAt": "2026-08-04T13:50:00Z",
+      "note": "Chilled delivery. Bay 2 overflow while bay 2 is full."
+    },
+    {
+      "id": "B-2210",
+      "plate": "K-3390-D",
+      "kind": "Gate booking",
+      "zone": "Main gate",
+      "validFrom": "2026-08-04T13:00:00Z",
+      "validUntil": "2026-08-04T15:00:00Z",
+      "bookedBy": "Haulier portal",
+      "bookedAt": "2026-08-03T17:12:00Z"
+    }
+  ]
+}

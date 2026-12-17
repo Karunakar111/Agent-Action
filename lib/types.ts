@@ -1,23 +1,57 @@
 /**
- * Two systems, not one.
+ * Five parts, kept apart on purpose.
  *
- * The AGENT watches cameras. It reads the lane. It has never heard of a
- * permit — it proposes from what it can see, and it is often right.
+ * 1. The CAMERA AGENT watches video. It detects events, infers what they
+ *    mean and recommends an action. It is a vision model scoped to camera
+ *    feeds only: it can read the site policy it applies, but it has no
+ *    access to any other system.
+ * 2. SITE POLICY is the rulebook. A rule can carry an exception that only
+ *    another system can confirm ("unless a delivery is booked").
+ * 3. The DOCK SCHEDULE is an external system owned by the dock office. The
+ *    agent cannot read it.
+ * 4. The OVERSIGHT CONSOLE (this product) retrieves the schedule itself,
+ *    compares it with the agent's recommendation at decision time, and puts
+ *    the decision in front of a person.
+ * 5. DECISION HISTORY is the console's own log of what people decided. It
+ *    shows patterns. It is never evidence that a vehicle is allowed to be
+ *    somewhere: only the dock schedule can say that.
  *
- * The CONSOLE remembers what operators decided. It cannot see the lane at
- * all. When its trail contradicts the agent, it demotes the agent's action
- * confidence. The agent never learns it was wrong; something else knew.
- *
- * That split is the whole piece. Keep these types apart.
+ * The agent never learns it was wrong; something else knew. That split is the
+ * whole piece. Keep these types apart.
  */
 
-/** How much reading is being asked of the operator. */
+/**
+ * How confident a reading is, in plain words. Never a number: the prototype
+ * has no model scores to show, and inventing them would be theatre.
+ *
+ * `clear` = high, `check` = medium, `review` = low. The internal names stay
+ * because the layout rules in .claude/rules/agent-ui.md are written in them.
+ */
 export type ConfidenceBand = "clear" | "check" | "review";
 
 /** What it costs to be wrong. Stated before the operator commits. */
 export type Reversibility = "reversible" | "correctable" | "final";
 
 export type Decision = "approve" | "override" | "reject";
+
+/** How urgent an event is by its nature, before waiting time is counted. */
+export type RiskTier = "safety" | "operational" | "routine";
+
+export interface SitePolicy {
+  id: string;
+  title: string;
+  /** The rule as the agent applies it. */
+  rule: string;
+  /** A clause the agent can read but cannot check. */
+  exception?: string;
+  risk: RiskTier;
+  /**
+   * Which external record can contradict a proposal made under this rule.
+   * Absent when no record applies (people on foot are never cleared by a
+   * booking).
+   */
+  check?: { source: "dock-schedule"; finds: "exception" | "booking" };
+}
 
 export interface Action {
   id: string;
@@ -26,113 +60,41 @@ export interface Action {
   reversibility: Reversibility;
   /** Required when `correctable`. Absent when `reversible` or `final`. */
   correctingAction?: string;
-  /**
-   * What running the correcting action costs. A correction is a second
-   * action, not a rewind, so it has its own price — restarting the conveyor
-   * costs four minutes of line time whatever the reason for stopping it.
-   * Required alongside `correctingAction`.
-   */
+  /** What running the correcting action costs. Required alongside it. */
   correctionCost?: string;
-  /**
-   * What this does to the queue afterwards. This is the operational
-   * difference between logging a permit and doing nothing — one silences
-   * the agent, the other lets it propose again in six minutes.
-   */
+  /** What this does in the world and to the queue. A promise, future tense. */
   consequence: string;
-  /**
-   * The same fact while it is still happening. Only a reversible action has
-   * a moment like this — the seconds where it is underway and can still be
-   * called back — so only reversible actions carry it.
-   */
+  /** The same fact while it can still be called back. Reversible only. */
   progressive?: string;
-  /**
-   * The same fact after the commit. `consequence` is a promise — "the
-   * trailer is removed and the haulier is billed" — and cannot be bent into
-   * "tow dispatched, team B en route". The post-decision states need the
-   * second sentence, and it belongs in the data with the first.
-   */
+  /** The same fact after the commit. Past tense. */
   outcome: string;
-  key: string;
+  /**
+   * When the action lands in the world, if not at once. A tow dispatched at
+   * 14:26 arrives at about 14:32: execution time is not decision time.
+   */
+  executesAfterMinutes?: number;
+  /** What happens at execution time, for the sentence "Team B arrives". */
+  executes?: string;
+  /**
+   * Only offered while an external record is valid. "Hold until the
+   * exception ends" means nothing once it has ended.
+   */
+  availableWhen?: "record-valid";
+  /** This option follows what a valid external record says. */
+  alignsWithRecord?: boolean;
 }
 
 /**
- * One past operator decision. The console's memory.
- *
- * `sentence` is required and is the only thing every entry is guaranteed to
- * have. Everything below it is optional, so the seeded entries in
- * `data/trail.json` are not a special case to branch on — they are entries
- * that read as a sentence and offer no controls, which is what they are.
- */
-export interface TrailEntry {
-  id: string;
-  at: string;
-  operator: string;
-  plate: string;
-  decision: Decision;
-  /** Reads as a sentence a future reader can follow. */
-  sentence: string;
-  /** Present when the decision authorised the vehicle to be there. */
-  authorises?: { permit: string; until: string };
-
-  /* Written by this session. Seeded entries omit all of it. */
-
-  /** A correction is its own entry, not an edit of the one it follows. */
-  kind?: "decision" | "correction";
-  eventId?: string;
-  /**
-   * How to name the subject in prose. `plate` identifies the vehicle for
-   * `crossCheck` and is the em-dash placeholder when there isn't one — which
-   * reads as "on —" in a sentence. This is the zone in that case.
-   */
-  where?: string;
-  /** What the agent wanted, so a reader can see what was NOT done. */
-  proposed?: { id: string; label: string; band: ConfidenceBand };
-  /**
-   * Why the console overruled the agent's own confidence, in the console's
-   * words. Absent when the agent was left to stand on its own reading.
-   */
-  demotedBecause?: string;
-  /**
-   * Taken back inside the undo window. The decision still happened — the
-   * operator made it — so it is one entry that says it was reversed, not a
-   * silent gap and not a second entry undoing the first.
-   */
-  reversed?: boolean;
-  /** What actually happened. Absent only on reject. */
-  took?: { id: string; label: string; reversibility: Reversibility };
-  /** Why nothing was done. Present only on reject. */
-  rejectedFor?: { id: string; label: string };
-  /** The real-world result, past tense. */
-  outcome?: string;
-  /**
-   * The entry this one corrects. Present iff `kind === "correction"`.
-   * Only the forward link is stored — the reverse is derived, because two
-   * links that can disagree eventually do.
-   */
-  corrects?: string;
-}
-
-/**
- * Why the operator is not taking the proposed action. Each one states what
- * it actually does — some close the proposal, some feed the detection review
- * queue, one silences a camera. A reason that changes system behaviour is an
- * action, and is labelled as one.
+ * Why the operator is closing a proposal without acting. Each one states
+ * what it does; some feed the detection review queue.
  */
 export interface RejectReason {
   id: string;
   label: string;
   consequence: string;
-  /**
-   * Rejecting is a decision like any other, so it costs something like any
-   * other. Without this, silencing a camera and shrugging at a false
-   * positive were both treated as freely undoable.
-   */
   reversibility: Reversibility;
-  /** Required when `correctable`, on the same rule as `Action`. */
   correctingAction?: string;
-  /** What running that correction costs. Required alongside it. */
   correctionCost?: string;
-  /** Present when `reversible`, on the same rule as `Action`. */
   progressive?: string;
   outcome: string;
   key: string;
@@ -149,42 +111,147 @@ export interface TriageEvent {
   id: string;
   camera: string;
   zone: string;
+  /** Detection time: when the agent saw it. Not when anyone decided. */
   recordedAt: string;
   plate: string;
-  /** The site rule the agent is applying. Shown so the operator can check it. */
-  policy?: string;
+  policy: SitePolicy;
   frame: Frame;
-  /** What the agent saw. Usually reliable — it is looking at the lane. */
+  /** OBSERVED: what the camera saw. Usually reliable. */
   detection: { summary: string; band: ConfidenceBand; note: string };
-  /** What the AGENT thinks of its own proposal, before any cross-check. */
+  /** The agent's confidence in its own RECOMMENDATION, before any check. */
   agentAction: { band: ConfidenceBand };
+  /** RECOMMENDED: what the agent wants done. It has not happened. */
   proposal: Action;
-  /** Pre-computed, so disagreeing is one keystroke and never a form. */
   alternatives: Action[];
+  /** Closing the proposal without acting. Never disables monitoring. */
   rejectReasons: RejectReason[];
+  /**
+   * Stopping a camera from proposing is not a way of dismissing one event.
+   * It is its own decision, with its own confirmation.
+   */
+  cameraIssue: RejectReason;
+  /** INFERRED: how the agent got from the frame to the recommendation. */
   reasoning: string[];
+}
+
+/* ---- the dock schedule: an external system ---- */
+
+export interface ScheduleRecord {
+  id: string;
+  plate: string;
+  kind: string;
+  zone: string;
+  bay?: string;
+  validFrom: string;
+  validUntil: string;
+  bookedBy: string;
+  bookedAt: string;
+  note?: string;
+}
+
+export interface DockSchedule {
+  system: string;
+  owner: string;
+  records: ScheduleRecord[];
+}
+
+/** One read of the dock schedule by the console. */
+export type Lookup =
+  | { kind: "found"; record: ScheduleRecord }
+  | { kind: "none" }
+  | { kind: "unavailable"; reason: string };
+
+/**
+ * The console's finding at a moment in time.
+ *
+ * - `conflict`: a record is valid NOW and contradicts the proposal
+ * - `expired`: a record existed but ended before now; the policy applies again
+ * - `supports`: the schedule was read and nothing contradicts the proposal
+ * - `unavailable`: the schedule could not be read; nothing is verified
+ * - `checking`: the read is in flight
+ * - `not-applicable`: no record can clear this kind of event
+ */
+export type EvidenceStatus =
+  | "conflict"
+  | "expired"
+  | "supports"
+  | "unavailable"
+  | "checking"
+  | "not-applicable";
+
+export interface Verification {
+  status: EvidenceStatus;
+  /** The record the finding is about, when there is one. */
+  record: ScheduleRecord | null;
+  /** Evidence retrieval time: when the console last read the schedule. */
+  retrievedAt: string | null;
+  /** Decision-relevant time: the moment this finding was worked out. */
+  evaluatedAt: string;
+  /** Retrieved too long ago to rely on without reading it again. */
+  stale: boolean;
+  /** Seconds the record still has to run, for `conflict`. */
+  secondsLeft: number | null;
+  /** Seconds since the record ended, for `expired`. */
+  endedSecondsAgo: number | null;
+  /** One plain sentence, in the console's words. */
+  summary: string;
 }
 
 /** The console's verdict on the agent's proposal. Derived, never authored. */
 export interface CrossCheck {
-  /** A prior decision that authorises what the agent wants to act against. */
-  conflict: TrailEntry | null;
-  /** Earlier decisions on this same plate — the pattern, not the one-off. */
+  verification: Verification;
+  /** Earlier decisions on this same plate: the pattern, not evidence. */
   repeats: TrailEntry[];
-  /** How long the conflicting authorisation still has to run. */
-  minutesLeft: number | null;
-  /** The agent's action band after demotion. */
+  /** The confidence in the proposed ACTION after the check. */
   actionBand: ConfidenceBand;
-  demoted: boolean;
+  /** The console lowered the agent's own action confidence. */
+  lowered: boolean;
+  /** Why, in the console's words, for the card and the log. */
+  loweredBecause?: string;
 }
 
 /**
- * `review` means the operator opens the contradicting record before they can
- * agree. `final` alone also earns the gate: being sure is not being right,
- * and the cost of a wrong `final` is unbounded.
+ * One past decision. The console's memory.
+ *
+ * `sentence` is the only field every entry is guaranteed to have, so the
+ * seeded entries in `data/trail.json` are not a special case.
  */
-export function requiresGate(check: CrossCheck, proposal: Action): boolean {
-  return check.actionBand === "review" || proposal.reversibility === "final";
+export interface TrailEntry {
+  id: string;
+  /** Decision time: when the operator committed. */
+  at: string;
+  operator: string;
+  plate: string;
+  /** `report` is a camera check request: not a decision on a proposal. */
+  decision: Decision | "report";
+  sentence: string;
+
+  /* Written by this session. Seeded entries omit some or all of it. */
+  kind?: "decision" | "correction" | "maintenance";
+  eventId?: string;
+  where?: string;
+  /** Detection time of the event the decision was about. */
+  detectedAt?: string;
+  /** When the action lands in the world, if later than the decision. */
+  executesAt?: string;
+  proposed?: { id: string; label: string; band: ConfidenceBand };
+  /** Why the console lowered the agent's own confidence. */
+  demotedBecause?: string;
+  /** What the console had verified when the decision was made. */
+  evidence?: {
+    status: EvidenceStatus;
+    recordId?: string;
+    retrievedAt?: string;
+    /** The schedule was read again at decision time. */
+    recheckedAtDecision?: boolean;
+  };
+  /** Present when the operator acted against verified or missing evidence. */
+  againstEvidence?: { reason: string };
+  reversed?: boolean;
+  took?: { id: string; label: string; reversibility: Reversibility };
+  rejectedFor?: { id: string; label: string };
+  outcome?: string;
+  corrects?: string;
 }
 
 /** Detection and action confidence are separate and may disagree. */
@@ -193,17 +260,10 @@ export function bandsDisagree(event: TriageEvent, check: CrossCheck): boolean {
 }
 
 /**
- * Keys the console owns. A strip can be live while a proposal card is on
- * screen, so two keyboard handlers are listening at once — that is only safe
- * while their key sets cannot overlap.
- *
- * Action keys in `events.json` stay in 1–9, reject reason keys in a–e.
- * Nothing authored in data may use one of these.
+ * Keys the console owns on every route. Action keys follow the order the
+ * options are shown in (1 to 9); reject reason keys are a to e.
  */
 export const RESERVED_KEYS = ["u", "r", "t", "f", "n", "j", "k"] as const;
 
-/**
- * Hardcoded — multi-user is out of scope (CLAUDE.md). The trail is written in
- * the third person because a future reader is not you.
- */
+/** Hardcoded: multi-user is out of scope (CLAUDE.md). */
 export const OPERATOR = "Priya Raman";

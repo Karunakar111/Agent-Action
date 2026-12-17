@@ -1,0 +1,224 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { crossCheck, checkAtCommit, optionsFor, verify } from "../lib/console";
+import { readSchedule } from "../lib/schedule";
+import type { ScheduleScenario } from "../lib/schedule";
+import { prioritise } from "../lib/priority";
+import { correctionFor, entryFor, reversedEntry, sentenceOf } from "../lib/trail";
+import type { DockSchedule, TrailEntry, TriageEvent } from "../lib/types";
+
+const load = (f: string) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url), "utf8"));
+const events: TriageEvent[] = load("events.json");
+const trail: TrailEntry[] = load("trail.json");
+const schedule: DockSchedule = load("schedule.json");
+
+const zone = events.find((e) => e.id === "evt-2291")!;
+const gate = events.find((e) => e.id === "evt-2292")!;
+const bay = events.find((e) => e.id === "evt-2293")!;
+
+const T = (hms: string) => `2026-08-04T${hms}Z`;
+
+function at(event: TriageEvent, now: string, scenario: ScheduleScenario = "valid", readAt = now) {
+  const lookup = readSchedule(schedule, event.plate, event.zone, scenario);
+  const v = verify(event, lookup, now, readAt);
+  const check = crossCheck(event, v, trail);
+  return { v, check, options: optionsFor(event, check) };
+}
+
+const ids = (o: ReturnType<typeof at>["options"]) => o.shown.map((s) => s.action.id);
+const friction = (o: ReturnType<typeof at>["options"], id: string) =>
+  o.shown.find((s) => s.action.id === id)?.friction;
+
+/* ---- evidence cases ---- */
+
+test("valid exception: conflict, confidence lowered, tow listed last and never primary", () => {
+  const { v, check, options } = at(zone, T("14:26:00"));
+  assert.equal(v.status, "conflict");
+  assert.equal(v.record?.id, "D-4471");
+  assert.equal(v.secondsLeft, 240);
+  assert.equal(check.actionBand, "review");
+  assert.equal(check.lowered, true);
+  assert.equal(zone.detection.band, "clear", "detection confidence is never touched");
+  assert.deepEqual(ids(options), ["hold", "radio", "tow"]);
+  assert.equal(options.primary, null, "no option is promoted, including the alternative");
+  assert.equal(friction(options, "tow"), "reason-and-type");
+  assert.equal(friction(options, "hold"), "direct");
+  const hold = options.shown.find((s) => s.action.id === "hold")!;
+  assert.equal(hold.matchesRecord, true);
+  assert.equal(hold.action.label, "Log as scheduled delivery until 14:30");
+  assert.equal(options.shown.find((s) => s.action.id === "tow")!.againstRecord, true);
+});
+
+test("expired exception: rule applies again, record-dependent option withheld", () => {
+  const { v, check, options } = at(zone, T("14:26:00"), "expired");
+  assert.equal(v.status, "expired");
+  assert.equal(v.endedSecondsAgo, 360);
+  assert.equal(check.actionBand, "clear");
+  assert.equal(check.lowered, false);
+  assert.deepEqual(ids(options), ["tow", "radio"]);
+  assert.equal(options.withheld[0].action.id, "hold");
+  assert.match(options.withheld[0].reason, /ended at 14:20/);
+  assert.equal(friction(options, "tow"), "hold", "final with nothing against it still needs a hold");
+  assert.equal(options.primary, null, "a final action is never the primary button");
+});
+
+test("exception expiring during review: judged at decision time, not detection time", () => {
+  const before = at(zone, T("14:29:50"));
+  assert.equal(before.v.status, "conflict");
+  assert.equal(before.v.secondsLeft, 10);
+
+  const after = at(zone, T("14:30:00"));
+  assert.equal(after.v.status, "expired", "valid at detection (14:12) is not valid at 14:30");
+
+  const hold = before.options.shown.find((s) => s.action.id === "hold")!.action;
+  const blocked = checkAtCommit(hold, before.v, after.v);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.message!, /ended at 14:30/);
+
+  const tow = before.options.shown.find((s) => s.action.id === "tow")!.action;
+  assert.equal(checkAtCommit(tow, before.v, after.v).ok, false, "changed evidence halts every commit");
+  assert.equal(checkAtCommit(tow, after.v, after.v).ok, true);
+});
+
+test("missing exception: schedule supports the agent", () => {
+  const { v, check, options } = at(zone, T("14:26:00"), "missing");
+  assert.equal(v.status, "supports");
+  assert.equal(check.lowered, false);
+  assert.deepEqual(ids(options), ["tow", "radio"]);
+  assert.equal(friction(options, "tow"), "hold");
+});
+
+test("schedule unavailable: nothing verified, least consequential first, tow needs reason and plate", () => {
+  const { v, check, options } = at(zone, T("14:26:00"), "unavailable");
+  assert.equal(v.status, "unavailable");
+  assert.equal(check.actionBand, "check");
+  assert.equal(check.lowered, true);
+  assert.deepEqual(ids(options), ["radio", "tow"]);
+  assert.equal(friction(options, "tow"), "reason-and-type");
+  assert.equal(options.primary, null);
+});
+
+test("still reading the schedule: a final action waits", () => {
+  const v = verify(zone, null, T("14:26:00"), null);
+  assert.equal(v.status, "checking");
+  const options = optionsFor(zone, crossCheck(zone, v, trail));
+  assert.equal(friction(options, "tow"), "wait");
+  const fresh = at(zone, T("14:26:01")).v;
+  const radio = options.shown.find((s) => s.action.id === "radio")!.action;
+  assert.equal(checkAtCommit(radio, v, fresh).ok, false, "acting before the read lands is held back");
+});
+
+test("stale evidence is flagged after two minutes", () => {
+  assert.equal(at(zone, T("14:28:00"), "valid", T("14:26:00")).v.stale, false);
+  assert.equal(at(zone, T("14:28:01"), "valid", T("14:26:00")).v.stale, true);
+});
+
+test("decision history is not evidence", () => {
+  const { v, check } = at(zone, T("14:26:00"), "missing");
+  assert.equal(v.status, "supports");
+  assert.equal(check.lowered, false, "earlier overrides on this plate do not lower confidence");
+  assert.ok(check.repeats.length >= 2, "but they are shown as a pattern");
+  assert.ok(trail.every((e) => !("authorises" in e)), "no history entry authorises anything");
+});
+
+test("reversible and correctable actions are direct; correctable against a record needs a reason", () => {
+  const gateNow = at(gate, T("14:26:00"));
+  assert.equal(gateNow.v.status, "supports");
+  assert.equal(gateNow.options.primary, "ask", "clear, verified, undoable: the one case with a primary");
+  assert.equal(friction(gateNow.options, "ask"), "direct");
+  assert.equal(friction(gateNow.options, "through"), "direct");
+
+  const bayNow = at(bay, T("14:26:00"));
+  assert.equal(bayNow.v.status, "not-applicable");
+  assert.equal(bayNow.options.primary, null, "medium confidence gets no primary");
+});
+
+/* ---- queue order ---- */
+
+test("risk order: safety first, then operational, then routine", () => {
+  const order = prioritise(events, T("14:26:00")).map((p) => p.event.id);
+  assert.deepEqual(order, ["evt-2293", "evt-2291", "evt-2292"]);
+});
+
+test("waiting raises a routine event one tier, never above safety", () => {
+  const late = T("14:45:00"); // gate event has waited 26 min
+  const placed = prioritise(events, late);
+  const gatePlace = placed.find((p) => p.event.id === "evt-2292")!;
+  assert.equal(gatePlace.tier, "operational");
+  assert.match(gatePlace.why, /moved up/);
+  assert.equal(placed[0].event.id, "evt-2293");
+  // Same tier now: the loading zone was detected earlier, so it stays ahead.
+  assert.deepEqual(placed.map((p) => p.event.id), ["evt-2293", "evt-2291", "evt-2292"]);
+
+  const veryOld = { ...gate, id: "evt-old", recordedAt: T("12:00:00") };
+  const order = prioritise([bay, zone, veryOld], T("14:26:00")).map((p) => p.event.id);
+  assert.equal(order[0], "evt-2293", "a long wait never outranks safety");
+  assert.deepEqual(order.slice(1), ["evt-old", "evt-2291"]);
+});
+
+test("inside a tier, a deadline comes first", () => {
+  const other = { ...zone, id: "evt-x", recordedAt: T("14:00:00") };
+  const order = prioritise([other, zone], T("14:26:00"), { "evt-2291": T("14:30:00") }).map(
+    (p) => p.event.id,
+  );
+  assert.deepEqual(order, ["evt-2291", "evt-x"]);
+});
+
+/* ---- the log ---- */
+
+test("timestamps: detection, schedule read, decision and execution are kept apart", () => {
+  const { v, check, options } = at(zone, T("14:26:31"), "missing", T("14:26:04"));
+  const tow = options.shown.find((s) => s.action.id === "tow")!.action;
+  const entry = entryFor({
+    event: zone,
+    decision: "approve",
+    action: tow,
+    band: check.actionBand,
+    at: T("14:26:31"),
+    verification: v,
+  });
+  assert.equal(entry.at, T("14:26:31"), "decision time, not detection time");
+  assert.equal(entry.detectedAt, T("14:12:00"));
+  assert.equal(entry.evidence?.retrievedAt, T("14:26:04"));
+  assert.equal(entry.executesAt, "2026-08-04T14:32:31.000Z");
+  assert.match(sentenceOf(entry), /dock schedule had nothing/);
+
+  const undone = reversedEntry(entry, T("14:26:35"));
+  assert.match(undone.outcome!, /14:26:35/);
+  const fix = correctionFor(entry, "Radio again to stand down", T("14:27:10"));
+  assert.equal(fix.at, T("14:27:10"));
+  assert.equal(fix.corrects, entry.id);
+});
+
+test("going against the dock schedule is written down with its reason", () => {
+  const { v, check, options } = at(zone, T("14:26:31"));
+  const tow = options.shown.find((s) => s.action.id === "tow")!.action;
+  const entry = entryFor({
+    event: zone,
+    decision: "approve",
+    action: tow,
+    band: check.actionBand,
+    demotedBecause: check.loweredBecause,
+    at: T("14:26:31"),
+    verification: v,
+    againstReason: "Wrong trailer for this exception",
+  });
+  assert.equal(entry.againstEvidence?.reason, "Wrong trailer for this exception");
+  assert.match(sentenceOf(entry), /against the dock schedule/);
+  assert.match(sentenceOf(entry), /D-4471/);
+});
+
+test("camera checks are separate from rejecting", () => {
+  for (const e of events) {
+    assert.ok(e.cameraIssue, `${e.id} has a camera check action`);
+    for (const r of e.rejectReasons) {
+      assert.doesNotMatch(r.consequence, /goes quiet|stop proposing/i, `${e.id}/${r.id}`);
+    }
+  }
+});
+
+test("vocabulary: no alert, notification, confirm, or percentages in the fixtures", () => {
+  const text = readFileSync(new URL("../data/events.json", import.meta.url), "utf8");
+  assert.doesNotMatch(text, /\balert|notification|confirm|\d+%|fire lane|permit\b/i);
+});
