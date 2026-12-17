@@ -32,7 +32,7 @@ can read the rule, exception clause included, but it cannot check the clause.
 | Part | What it does | What it cannot do |
 |---|---|---|
 | Camera agent | Detects events, infers what they mean, recommends an action | Read any system other than its cameras |
-| Site policy | The rulebook, with exceptions only another system can confirm | Say whether an exception applies today |
+| Site policy | The rulebook, with exceptions only another system can check | Say whether an exception applies today |
 | Dock schedule | External system owned by the dock office. Holds bookings and delivery exceptions | Be read by the agent |
 | Oversight console (this product) | Reads the dock schedule itself, at decision time, and puts the decision in front of a person | Change what the agent saw |
 | Decision history | The console's log of what people decided | Authorise anything. It shows patterns, never evidence |
@@ -60,7 +60,7 @@ The schedule can return five things, and each has its own treatment:
 | Still reading | Final actions wait for the read. |
 
 A booking that is valid when the trailer is seen can end while the operator is
-reading. The case says so, the options change, and any open confirmation
+reading. The case says so, the options change, and any open decision step
 closes. At the moment of commit the schedule is read again; if the finding has
 changed since the operator last saw it, **nothing runs** and the new evidence
 is shown. Stale evidence never silently justifies an action.
@@ -69,7 +69,7 @@ is shown. Stale evidence never silently justifies an action.
 
 Opening the conflicting record never focuses or promotes the irreversible
 action. Enter never approves anything from the case: it only activates
-whatever is focused. A number key on a final action opens its confirmation
+whatever is focused. A number key on a final action opens its deliberate
 step; it never commits. Repeated keys are ignored, and for a moment after any
 decision number keys wait, so a double press cannot act on the next case.
 

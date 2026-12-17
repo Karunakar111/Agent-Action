@@ -35,7 +35,7 @@ function costSentence(o: OptionView, now: string): string {
 /** Why someone would go ahead anyway. Asked before, written to the log. */
 function againstReasons(check: CrossCheck): string[] {
   return check.verification.status === "unavailable"
-    ? ["The dock office confirmed nothing is booked", "It is blocking something that cannot wait"]
+    ? ["The dock office says nothing is booked", "It is blocking something that cannot wait"]
     : [
         "The vehicle is not the one in the booking",
         "The dock office cancelled the booking",

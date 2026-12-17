@@ -53,7 +53,7 @@ export const STATE_GROUPS: StateGroup[] = [
       {
         name: "Booking ends during review",
         description:
-          "The session clock starts at 14:29:40. Twenty seconds in, the booking ends: the case says so, the hold option is withdrawn and any open confirmation closes.",
+          "The session clock starts at 14:29:40. Twenty seconds in, the booking ends: the case says so, the hold option is withdrawn and any open decision step closes.",
         href: "/console?state=exception-expiring",
         note: "Live: the change happens 20 seconds after loading.",
       },
@@ -83,8 +83,8 @@ export const STATE_GROUPS: StateGroup[] = [
       {
         name: "Final action against the evidence",
         description:
-          "The tow's confirmation step with a valid booking on file: a reason and the typed plate, and no default focus on the commit button.",
-        href: "/console?state=final-confirm",
+          "The tow's deliberate step with a valid booking on file: a reason and the typed plate, and no default focus on the commit button.",
+        href: "/console?state=final-step",
       },
       {
         name: "Reject reasons",

@@ -304,7 +304,7 @@ function withheldReason(status: Verification["status"], record: ScheduleRecord |
     case "expired":
       return `Not offered: ${record?.id ?? "the exception"} ended at ${record ? formatClock(record.validUntil) : "its end time"}.`;
     case "unavailable":
-      return "Not offered: the dock schedule could not be read, so no exception can be confirmed.";
+      return "Not offered: the dock schedule could not be read, so no exception can be checked.";
     case "checking":
       return "Waiting for the dock schedule before this can be offered.";
     default:

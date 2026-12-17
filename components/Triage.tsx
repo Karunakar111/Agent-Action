@@ -107,7 +107,7 @@ export function Triage({
               reasoningFailed={reasoningFailed}
               openReject={initialState === "reject-reasons"}
               openConfirm={
-                initialState === "approve-gate" || initialState === "final-confirm" ? "tow" : null
+                initialState === "approve-gate" || initialState === "final-step" ? "tow" : null
               }
             />
           </>

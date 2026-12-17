@@ -520,7 +520,7 @@ export function ConsoleProvider({
       const guided = [
         "proposal-demoted",
         "approve-gate",
-        "final-confirm",
+        "final-step",
         "reject-reasons",
         "reasoning-error",
         "exception-expiring",
