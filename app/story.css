@@ -112,7 +112,9 @@
   padding: 10px 14px;
   text-align: left;
 }
-.story-option:hover {
+/* Hover only once the pointer has actually moved after the options
+   appeared, so nothing is highlighted just for being under a still cursor. */
+.story-options[data-settled="true"] .story-option:hover {
   border-color: var(--p-ink-3);
   background: var(--p-bg-2);
 }

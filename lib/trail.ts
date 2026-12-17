@@ -172,7 +172,9 @@ export function timesOf(entry: TrailEntry): string | null {
 
 /** Session ids are distinguishable from the seeded `dec-` ones on sight. */
 let seq = 0;
-const nextId = (prefix: string) => `${prefix}-s${(seq += 1)}`;
+/** Unique across reloads too, so a restored session never collides with a new entry. */
+const nextId = (prefix: string) =>
+  `${prefix}-s${Date.now().toString(36)}${(seq += 1).toString(36)}`;
 
 /**
  * `at` is the decision time from the session clock, which runs inside the

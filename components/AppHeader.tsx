@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { useConsole } from "./ConsoleProvider";
 import { SITE } from "@/lib/site";
 import { formatClockSeconds } from "@/lib/time";
@@ -16,7 +17,8 @@ import { formatClockSeconds } from "@/lib/time";
  */
 export function AppHeader() {
   const path = usePathname();
-  const { now, shortcuts, setShortcuts } = useConsole();
+  const { now, shortcuts, setShortcuts, restart, touched } = useConsole();
+  const [asking, setAsking] = useState(false);
 
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-surface px-4 py-2.5">
@@ -56,6 +58,33 @@ export function AppHeader() {
         <Tab href="/trail" current={path === "/trail"}>
           Activity
         </Tab>
+        {touched &&
+          (asking ? (
+            <span role="group" aria-label="Restart simulation" className="ml-2 flex items-center gap-2 text-[12px]">
+              <span className="text-dim">Clear every decision?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAsking(false);
+                  restart();
+                }}
+                className="rounded-[4px] border border-line-strong px-2.5 py-1.5 text-text hover:border-primary"
+              >
+                Restart
+              </button>
+              <button type="button" onClick={() => setAsking(false)} className="px-1.5 py-1.5 text-dim hover:text-text">
+                Keep going
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAsking(true)}
+              className="ml-2 rounded-[4px] px-2.5 py-1.5 text-[12px] text-dim hover:text-text"
+            >
+              Restart simulation
+            </button>
+          ))}
         <button
           type="button"
           aria-pressed={shortcuts}

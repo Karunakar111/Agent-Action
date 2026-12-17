@@ -1,10 +1,17 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { ConsoleProvider } from "@/components/ConsoleProvider";
 import { getQueue, getSchedule, getTrail } from "@/lib/events";
 import { fontVariables } from "./fonts";
 import "./globals.css";
 import "./story.css";
 
+
+/** viewport-fit=cover so the mobile undo bar can respect the safe areas. */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://agent-action.vercel.app"),

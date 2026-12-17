@@ -109,6 +109,44 @@ interface Console {
   applyState: (request: StateRequest) => void;
   /** True for a moment after any commit. Number keys wait it out. */
   settling: () => boolean;
+  /* ---- the shared session, for the story ---- */
+  /** A case's state as the console sees it, for any event (not only the open one). */
+  caseFor: (id: string) => {
+    event: TriageEvent;
+    check: CrossCheck;
+    options: Options;
+    presence: Presence;
+  } | null;
+  /** Read the dock schedule for an event now, with no staged delay. */
+  readNow: (id: string) => void;
+  /** Has the dock schedule been read for this event in this session? */
+  wasRead: (id: string) => boolean;
+  /** Decide on a named event, with the same guard as the console. */
+  decideOn: (
+    id: string,
+    decision: Decision,
+    action: Action | null,
+    reason?: RejectReason,
+    againstReason?: string,
+  ) => CommitCheck;
+  /** The standing decision on an event, if any, and whether it can still be undone. */
+  decisionFor: (id: string) => { entry: TrailEntry; undoable: boolean; corrections: TrailEntry[] } | null;
+  /** The undo window, shared by every view that shows it. */
+  undoEndsAt: number | null;
+  undoPausedAt: number | null;
+  pauseUndo: () => void;
+  resumeUndo: () => void;
+  undo: () => void;
+  /** Start the clock at a visitor's action (the story's "Review evidence"). */
+  startClock: () => void;
+  /** Explicit restart: every decision, read and record in this session is cleared. */
+  restart: () => void;
+  /** When the session clock started, in real time; 0 while it waits for the visitor. */
+  clockRunningSince: number;
+  /** The site time the clock started from. */
+  clockStart: string;
+  /** Anything decided or read in this session yet? */
+  touched: boolean;
   /** Bumped whenever the queue advances because of a decision. */
   focusRequest: number;
   shortcuts: boolean;
@@ -152,6 +190,7 @@ export function ConsoleProvider({
   // Real time at which the session clock started. Zero until the client
   // mounts, so server and client render the same time.
   const realStart = useRef(0);
+  const [clockRunningSince, setClockRunningSince] = useState(0);
   const nowAt = useCallback(
     () => iso(ms(clockStart) + (realStart.current ? Date.now() - realStart.current : 0)),
     [clockStart],
@@ -166,7 +205,10 @@ export function ConsoleProvider({
   // so a case left open in a background tab does not expire unseen.
   useEffect(() => {
     function begin() {
-      if (!realStart.current) realStart.current = Date.now();
+      if (!realStart.current) {
+        realStart.current = Date.now();
+        setClockRunningSince(realStart.current);
+      }
     }
     window.addEventListener("pointerdown", begin, true);
     window.addEventListener("keydown", begin, true);
@@ -326,6 +368,35 @@ export function ConsoleProvider({
     setStrip(settled);
   }, [commit]);
 
+  /**
+   * The undo window lives here, not in a component, so it keeps counting
+   * on every page and survives a reload. Pausing (pointer or focus on the
+   * undo control) stops the clock on it; resuming pushes the deadline on.
+   */
+  const [undoPausedAt, setUndoPausedAt] = useState<number | null>(null);
+  const pausedRef = useRef<number | null>(null);
+  useEffect(() => {
+    pausedRef.current = undoPausedAt;
+  }, [undoPausedAt]);
+  const pauseUndo = useCallback(() => {
+    if (pausedRef.current !== null) return;
+    pausedRef.current = Date.now();
+    setUndoPausedAt(pausedRef.current);
+  }, []);
+  const resumeUndo = useCallback(() => {
+    const p = pausedRef.current;
+    if (p === null) return;
+    pausedRef.current = null;
+    const held = Date.now() - p;
+    setStrip((st) => (st?.kind === "reversible" ? { ...st, endsAt: st.endsAt + held } : st));
+    setUndoPausedAt(null);
+  }, []);
+  useEffect(() => {
+    if (strip?.kind !== "reversible" || undoPausedAt !== null) return;
+    const id = setTimeout(resolveStrip, Math.max(0, strip.endsAt - Date.now()));
+    return () => clearTimeout(id);
+  }, [resolveStrip, strip, undoPausedAt]);
+
   const settleStrip = useCallback(() => {
     const current = stripRef.current;
     if (current?.kind === "reversible") commit(current.entry);
@@ -376,12 +447,15 @@ export function ConsoleProvider({
       setFocusRequest((n) => n + 1);
 
       if (reversibility === "reversible") {
+        pausedRef.current = null;
+        setUndoPausedAt(null);
         setStrip({
           kind: "reversible",
           outcome,
           entry,
           where: whereOf(ev),
           progressive: progressiveOf(outcome),
+          endsAt: Date.now() + UNDO_SECONDS * 1000,
         });
         return;
       }
@@ -406,37 +480,48 @@ export function ConsoleProvider({
    * again, the finding is worked out for this second, and if it differs from
    * what the operator was shown, nothing runs.
    */
-  const decide = useCallback(
-    (decision: Decision, action: Action | null, reason?: RejectReason, againstReason?: string) => {
-      if (!event || !check) return { ok: false };
+  const decideOn = useCallback(
+    (
+      id: string,
+      decision: Decision,
+      action: Action | null,
+      reason?: RejectReason,
+      againstReason?: string,
+    ): CommitCheck => {
+      const ev = byId.get(id);
+      if (!ev) return { ok: false };
+      // What the person was shown: the finding as of the last tick.
+      const shown = crossCheck(ev, verificationFor(ev, now), entries);
       const at = nowAt();
-      let fresh = check.verification;
-      if (event.policy.check) {
-        const lookup = readSchedule(schedule, event.plate, event.zone, scenario);
-        fresh = verify(event, lookup, at, at);
-        setReads((r) => ({ ...r, [event.id]: { lookup, retrievedAt: at } }));
+      let fresh = shown.verification;
+      if (ev.policy.check) {
+        const lookup = readSchedule(schedule, ev.plate, ev.zone, scenario);
+        fresh = verify(ev, lookup, at, at);
+        setReads((r) => ({ ...r, [ev.id]: { lookup, retrievedAt: at } }));
       }
       // A reject does not lean on the schedule, so only actions are guarded.
-      const seen = presenceAt(event, at);
-      const guard = action ? checkAtCommit(action, check.verification, fresh, seen) : { ok: true };
+      const seen = presenceAt(ev, at);
+      const guard = action ? checkAtCommit(action, shown.verification, fresh, seen) : { ok: true };
       if (!guard.ok) {
         setNotice(guard.message ?? "Nothing was done. The evidence changed.");
         lastCommit.current = Date.now();
         return guard;
       }
-      record(
-        event,
-        { ...check, verification: fresh },
-        decision,
-        action,
-        reason,
-        at,
-        againstReason,
-        seen.seenAt,
-      );
+      record(ev, { ...shown, verification: fresh }, decision, action, reason, at, againstReason, seen.seenAt);
       return guard;
     },
-    [check, event, nowAt, presenceAt, record, scenario, schedule],
+    [byId, entries, now, nowAt, presenceAt, record, scenario, schedule, verificationFor],
+  );
+
+  /**
+   * The decision, guarded at the moment it is made. The schedule is read
+   * again, the finding is worked out for this second, and if it differs from
+   * what the operator was shown, nothing runs.
+   */
+  const decide = useCallback(
+    (decision: Decision, action: Action | null, reason?: RejectReason, againstReason?: string) =>
+      event ? decideOn(event.id, decision, action, reason, againstReason) : { ok: false },
+    [decideOn, event],
   );
 
   /** Separate from rejecting: the proposal stays open and the camera keeps watching. */
@@ -469,6 +554,8 @@ export function ConsoleProvider({
       return n;
     });
     if (currentId) setSelected(currentId);
+    pausedRef.current = null;
+    setUndoPausedAt(null);
     setRequeued((r) => ({ ...r, [undoneOn.id]: tookLabelOf(strip.entry) }));
     commit(reversedEntry(strip.entry, nowAt()));
     setStrip({ kind: "undone", where: strip.where });
@@ -537,17 +624,13 @@ export function ConsoleProvider({
 
   /* ---- linked states ---- */
 
-  const appliedFor = useRef<string | null>(null);
-  const applyState = useCallback(
+  /**
+   * Starts a clean session, configured for a named demonstration state.
+   * Used by the state map's links and by the explicit Restart, never by
+   * ordinary navigation.
+   */
+  const resetSession = useCallback(
     (request: StateRequest) => {
-      const key = JSON.stringify(request);
-      if (!request.state && !request.event && !request.schedule && !request.at) {
-        appliedFor.current = null;
-        return;
-      }
-      if (appliedFor.current === key) return;
-      appliedFor.current = key;
-
       const name = request.state;
       const sc: ScheduleScenario =
         request.schedule ??
@@ -565,7 +648,6 @@ export function ConsoleProvider({
             ? "2026-08-04T14:29:40Z"
             : SITE.now;
 
-      // Every link starts a clean session.
       Object.values(timers.current).forEach(clearTimeout);
       timers.current = {};
       setReads({});
@@ -573,6 +655,8 @@ export function ConsoleProvider({
       // Time-based demonstrations run at once; everything else waits for
       // the visitor's first interaction.
       realStart.current = name === "exception-expiring" || request.at ? Date.now() : 0;
+      setClockRunningSince(realStart.current);
+      setUndoPausedAt(null);
       setClockStart(start);
       setNow(start);
       setLooks({});
@@ -630,6 +714,203 @@ export function ConsoleProvider({
     },
     [byId, events, record, schedule, seed],
   );
+
+  /**
+   * Applies a link. A state link (the state map, for testing) starts a clean
+   * session on purpose. An event link only opens that case: decisions,
+   * the clock, undo windows and the activity log all carry on.
+   */
+  const appliedFor = useRef<string | null>(null);
+  const pendingRequest = useRef<StateRequest | null>(null);
+  const [restored, setRestored] = useState(false);
+  const applyNow = useCallback(
+    (request: StateRequest) => {
+      const resets = Boolean(request.state || request.schedule || request.at || request.presence);
+      if (!resets) {
+        if (request.event) {
+          setSelected(request.event);
+          setBrowsing(null);
+        }
+        return;
+      }
+      resetSession(request);
+    },
+    [resetSession],
+  );
+  const applyState = useCallback(
+    (request: StateRequest) => {
+      const key = JSON.stringify(request);
+      if (!request.state && !request.event && !request.schedule && !request.at) {
+        appliedFor.current = null;
+        return;
+      }
+      if (appliedFor.current === key) return;
+      appliedFor.current = key;
+      // Wait for a saved session to be restored before applying, or the
+      // restore would undo the link.
+      if (!restored) {
+        pendingRequest.current = request;
+        return;
+      }
+      applyNow(request);
+    },
+    [applyNow, restored],
+  );
+  useEffect(() => {
+    if (!restored || !pendingRequest.current) return;
+    const r = pendingRequest.current;
+    pendingRequest.current = null;
+    const id = setTimeout(() => applyNow(r), 0);
+    return () => clearTimeout(id);
+  }, [applyNow, restored]);
+
+  const restart = useCallback(() => {
+    try {
+      window.sessionStorage.removeItem(SESSION_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+    appliedFor.current = null;
+    resetSession({ state: "queue" });
+    setSelected(null);
+  }, [resetSession]);
+
+  /* ---- one session across pages and reloads ---- */
+
+  // Restore once, on the client, after the first render.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      try {
+        const raw = window.sessionStorage.getItem(SESSION_KEY);
+        if (raw) {
+          const snap = JSON.parse(raw) as Snapshot;
+          if (snap.v === SNAPSHOT_VERSION) {
+            realStart.current = snap.realStart;
+            setClockRunningSince(snap.realStart);
+            setClockStart(snap.clockStart);
+            setNow(
+              iso(ms(snap.clockStart) + (snap.realStart ? Date.now() - snap.realStart : 0)),
+            );
+            setScenario(snap.scenario);
+            setQueue(snap.queue);
+            setDecided(new Set(snap.decided));
+            setSelected(snap.selected);
+            setCommitted(snap.committed);
+            stripRef.current = snap.strip;
+            setStrip(snap.strip);
+            setHeld(snap.held);
+            setRequeued(snap.requeued);
+            setOpenCorrections(new Map(snap.openCorrections));
+            setReads(snap.reads);
+            setLooks(snap.looks);
+            setGoneScenario(snap.goneScenario);
+          }
+        }
+      } catch {
+        /* storage unavailable or unreadable: start fresh */
+      }
+      setRestored(true);
+    }, 0);
+    return () => clearTimeout(id);
+  }, []);
+
+  // Save after every change that matters to the session.
+  useEffect(() => {
+    if (!restored) return;
+    const snap: Snapshot = {
+      v: SNAPSHOT_VERSION,
+      realStart: clockRunningSince,
+      clockStart,
+      scenario,
+      queue,
+      decided: [...decided],
+      selected,
+      committed,
+      // A paused window is saved with its pause folded in.
+      strip:
+        strip?.kind === "reversible" && undoPausedAt !== null
+          ? { ...strip, endsAt: strip.endsAt + (Date.now() - undoPausedAt) }
+          : strip,
+      held,
+      requeued,
+      openCorrections: [...openCorrections],
+      reads: Object.fromEntries(Object.entries(reads).filter(([, r]) => r.lookup)),
+      looks: Object.fromEntries(Object.entries(looks).filter(([, l]) => !l.looking)),
+      goneScenario,
+    };
+    try {
+      window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(snap));
+    } catch {
+      /* storage unavailable: the session lasts until reload */
+    }
+  }, [
+    clockRunningSince,
+    clockStart,
+    committed,
+    decided,
+    goneScenario,
+    held,
+    looks,
+    openCorrections,
+    queue,
+    reads,
+    requeued,
+    restored,
+    scenario,
+    selected,
+    strip,
+    undoPausedAt,
+  ]);
+
+  /* ---- the story's view of the same session ---- */
+
+  const caseFor = useCallback(
+    (id: string) => {
+      const ev = byId.get(id);
+      if (!ev) return null;
+      const chk = crossCheck(ev, verificationFor(ev, now), entries);
+      const pres = presenceAt(ev, now);
+      return { event: ev, check: chk, options: optionsFor(ev, chk, pres), presence: pres };
+    },
+    [byId, entries, now, presenceAt, verificationFor],
+  );
+
+  const readNow = useCallback(
+    (id: string) => {
+      const ev = byId.get(id);
+      if (!ev?.policy.check) return;
+      clearTimeout(timers.current[id]);
+      delete timers.current[id];
+      setReads((r) => ({
+        ...r,
+        [id]: { lookup: readSchedule(schedule, ev.plate, ev.zone, scenario), retrievedAt: nowAt() },
+      }));
+    },
+    [byId, nowAt, scenario, schedule],
+  );
+
+  const wasRead = useCallback((id: string) => Boolean(reads[id]?.lookup), [reads]);
+
+  const decisionFor = useCallback(
+    (id: string) => {
+      if (strip?.kind === "reversible" && strip.outcome.event.id === id) {
+        return { entry: strip.entry, undoable: true, corrections: [] };
+      }
+      const entry = [...committed]
+        .reverse()
+        .find((e) => e.eventId === id && e.kind === "decision" && !e.reversed);
+      if (!entry) return null;
+      return { entry, undoable: false, corrections: committed.filter((c) => c.corrects === entry.id) };
+    },
+    [committed, strip],
+  );
+
+  const startClock = useCallback(() => {
+    if (!realStart.current) {
+      realStart.current = Date.now();
+      setClockRunningSince(realStart.current);
+    }
+  }, []);
 
   /* ---- keys the console owns on every route ---- */
 
@@ -709,6 +990,21 @@ export function ConsoleProvider({
     next,
     applyState,
     settling,
+    caseFor,
+    readNow,
+    wasRead,
+    decideOn,
+    decisionFor,
+    undoEndsAt: strip?.kind === "reversible" ? strip.endsAt : null,
+    undoPausedAt,
+    pauseUndo,
+    resumeUndo,
+    undo,
+    startClock,
+    restart,
+    clockRunningSince,
+    clockStart,
+    touched: committed.length > 0 || Object.keys(reads).length > 0 || strip !== null,
     focusRequest,
     shortcuts,
     setShortcuts,
@@ -742,9 +1038,11 @@ export function ConsoleProvider({
       ) : strip ? (
         <DecisionStrip
           strip={strip}
-          seconds={UNDO_SECONDS}
+          paused={undoPausedAt !== null}
+          pausedAt={undoPausedAt}
+          onPause={pauseUndo}
+          onResume={resumeUndo}
           onUndo={undo}
-          onCommit={resolveStrip}
           onDismiss={() => setStrip(null)}
           shortcuts={shortcuts}
         />
@@ -779,6 +1077,28 @@ function writeShortcuts(on: boolean) {
 function subscribeShortcuts(l: () => void) {
   listeners.add(l);
   return () => listeners.delete(l);
+}
+
+const SESSION_KEY = "agent-action:session";
+const SNAPSHOT_VERSION = 1;
+
+/** Everything that makes up a session, as saved between pages and reloads. */
+interface Snapshot {
+  v: number;
+  realStart: number;
+  clockStart: string;
+  scenario: ScheduleScenario;
+  queue: string[];
+  decided: string[];
+  selected: string | null;
+  committed: TrailEntry[];
+  strip: Strip | null;
+  held: { event: TriageEvent; entry: TrailEntry } | null;
+  requeued: Record<string, string>;
+  openCorrections: [string, OpenCorrection][];
+  reads: Record<string, Read>;
+  looks: Record<string, { seenAt: string; looking: boolean; gone: boolean }>;
+  goneScenario: boolean;
 }
 
 /** Deadlines for queue order: when a valid booking for each event ends. */

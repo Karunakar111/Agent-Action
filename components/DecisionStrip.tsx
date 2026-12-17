@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { tookLabelOf } from "@/lib/trail";
 import type { TrailEntry } from "@/lib/types";
 import type { Outcome } from "@/lib/trail";
@@ -19,6 +19,8 @@ export type Strip =
       entry: TrailEntry;
       where: string;
       progressive: string;
+      /** Real time the window closes. Pausing pushes it on. */
+      endsAt: number;
     }
   | { kind: "committed"; entry: TrailEntry; where: string }
   | {
@@ -31,66 +33,56 @@ export type Strip =
   | { kind: "undone"; where: string };
 
 /**
- * Counts down from the remaining time, not a fixed deadline, so pausing is
- * just not counting. The digits are hidden from screen readers; the sentence
- * beside them is announced once.
+ * The seconds left, read from the session's deadline. The digits are hidden
+ * from screen readers; the sentence beside them is announced once.
  */
-function Countdown({
-  seconds,
-  paused,
-  onExpire,
+export function UndoCountdown({
+  endsAt,
+  pausedAt,
+  className = "font-mono text-[13px] tabular-nums text-dim",
 }: {
-  seconds: number;
-  paused: boolean;
-  onExpire: () => void;
+  endsAt: number;
+  pausedAt: number | null;
+  className?: string;
 }) {
-  const [left, setLeft] = useState(seconds * 1000);
-  const last = useRef(0);
-  const expire = useRef(onExpire);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
-    expire.current = onExpire;
-  }, [onExpire]);
-
-  useEffect(() => {
-    if (paused) return;
-    last.current = Date.now();
-    const id = setInterval(() => {
-      const t = Date.now();
-      const step = t - last.current;
-      last.current = t;
-      setLeft((l) => {
-        const n = l - step;
-        if (n <= 0) setTimeout(() => expire.current(), 0);
-        return Math.max(0, n);
-      });
-    }, 200);
+    const id = setInterval(() => setNowMs(Date.now()), 250);
     return () => clearInterval(id);
-  }, [paused]);
-
+  }, []);
+  const left = Math.max(0, Math.ceil((endsAt - (pausedAt ?? nowMs)) / 1000));
   return (
-    <span aria-hidden="true" className="font-mono text-[13px] tabular-nums text-dim">
-      {paused ? `Paused, ${Math.ceil(left / 1000)}s left` : `${Math.ceil(left / 1000)}s left`}
+    <span aria-hidden="true" className={className}>
+      {pausedAt ? `Paused, ${left}s left` : `${left}s left`}
     </span>
   );
 }
 
 export function DecisionStrip({
   strip,
-  seconds,
+  pausedAt,
+  onPause,
+  onResume,
   onUndo,
-  onCommit,
   onDismiss,
   shortcuts,
 }: {
   strip: Exclude<Strip, { kind: "correctable" }>;
-  seconds: number;
+  paused: boolean;
+  pausedAt: number | null;
+  onPause: () => void;
+  onResume: () => void;
   onUndo: () => void;
-  onCommit: () => void;
   onDismiss: () => void;
   shortcuts: boolean;
 }) {
+  // Pointer or focus on the strip holds the window open.
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
+  useEffect(() => {
+    if (hover || focus) onPause();
+    else onResume();
+  }, [focus, hover, onPause, onResume]);
 
   return (
     <div
@@ -110,7 +102,7 @@ export function DecisionStrip({
             <p aria-live="polite" className="flex-1 text-[13px] text-text">
               {strip.progressive}. Not sent yet: it runs when the countdown ends.
             </p>
-            <Countdown seconds={seconds} paused={hover || focus} onExpire={onCommit} />
+            <UndoCountdown endsAt={strip.endsAt} pausedAt={pausedAt} />
             <button
               type="button"
               onClick={onUndo}
