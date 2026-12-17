@@ -16,40 +16,40 @@
   the agent is not an error and must not look like one.
 */
 @theme {
-  /* surfaces, lightest content on darkest ground */
-  --color-bg: #0f1115;
-  --color-surface: #161a20;
-  --color-raised: #1d232b;
-  --color-sunken: #0a0c0f;
-  --color-line: #2c3440;
-  --color-line-strong: #3d4757;
+  /* Direction C's product: near-black graphite, warm off-white ink. */
+  --color-bg: #121416;
+  --color-surface: #16191c;
+  --color-raised: #1e2226;
+  --color-sunken: #0c0e10;
+  --color-line: #2c3136;
+  --color-line-strong: #3d444a;
 
-  /* text — checked against --color-surface for WCAG AA */
-  --color-text: #f3f4f6;
-  --color-dim: #b6bec9;
-  --color-muted: #7f8996;
+  /* text, checked against --color-surface for WCAG AA:
+     text 15.6:1, dim 10.1:1, muted 6.4:1 */
+  --color-text: #eeede8;
+  --color-dim: #bfc3be;
+  --color-muted: #9ba09c;
 
-  /* the recommended action, and focus */
-  --color-primary: #4f7df3;
-  --color-primary-strong: #6f95f6;
-  --color-primary-dim: #16233f;
+  /* focus and the one filled control, never the evidence accent */
+  --color-primary: #3f68cf;
+  --color-primary-strong: #5a7fdc;
+  --color-primary-dim: #1a2440;
 
-  /* a fact that contradicts the proposal, or a state needing review */
-  --color-warn: #d8a340;
-  --color-warn-strong: #e2b660;
-  --color-warn-dim: #2e2410;
+  /* the yellow paint of Loading Zone C: detections and contradicting evidence */
+  --color-warn: #e0ad35;
+  --color-warn-strong: #ebc062;
+  --color-warn-dim: #33280f;
 
   /* only for consequences that cannot be undone or corrected */
-  --color-final: #d46161;
-  --color-final-strong: #e08585;
+  --color-final: #d26a54;
+  --color-final-strong: #e28a76;
   --color-final-dim: #33191a;
 
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-instrument-sans);
   --font-mono: var(--font-geist-mono);
 
-  /* subtle radii — 4px for controls, 6px for panels */
-  --radius-ctl: 4px;
-  --radius-panel: 6px;
+  --radius-ctl: 6px;
+  --radius-panel: 8px;
 }
 
 body {

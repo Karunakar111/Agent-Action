@@ -5,7 +5,9 @@ import { CameraStill } from "./CameraStill";
 import { DecisionPanel } from "./DecisionPanel";
 import { useConsole } from "./ConsoleProvider";
 import { useCaseControls } from "./useCaseControls";
-import { BAND_WORDS, BandChip, Chip, DemotedChip } from "./StatusChip";
+import { BAND_WORDS, CaseStatusChip } from "./StatusChip";
+import { CameraFrame } from "./story/CameraFrame";
+import { frameFor } from "@/lib/evidence";
 import { formatClock, formatClockSeconds, formatDay, formatDuration, formatWait } from "@/lib/time";
 import { sentenceOf } from "@/lib/trail";
 import type { CrossCheck, TriageEvent, Verification } from "@/lib/types";
@@ -89,49 +91,56 @@ export function CaseView({
             </p>
           )}
 
-          {/* Above the fold at 1366x768 and up: what the camera saw beside
-              what the agent wants and what the console verified. */}
-          <div className="grid border-b border-line xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-            <div className="xl:border-r xl:border-line [&>section]:border-b-0">
-          <Block title="What the camera saw" note="Observed">
-            <div className="overflow-hidden rounded-[6px] border border-line-strong bg-sunken p-1">
-              <CameraStill
-                frame={event.frame}
-                at={event.recordedAt}
-                alt={`Still from ${event.camera}. ${event.detection.summary}, outlined in the frame.`}
+          {/* Above the fold at 1366x768 and up: the frame across the case,
+              then what the agent recommends beside what the console verified. */}
+          <div className="border-b border-line">
+            {frameFor(event.id) ? (
+              <CameraFrame
+                eventId={event.id}
+                boxLabel={`${event.plate === "—" ? "Subject" : `Trailer ${event.plate}`}, stopped ${formatClock(event.arrivedAt)}`}
+                annotation={
+                  check.verification.status === "conflict" && check.verification.record
+                    ? {
+                        title: `Dock schedule: booking ${check.verification.record.id}`,
+                        body: `Delivery authorised until ${formatClock(check.verification.record.validUntil)}`,
+                      }
+                    : null
+                }
+                sizes="760px"
+                className="aspect-[16/6.6] w-full"
               />
+            ) : (
+              <div className="bg-sunken p-1">
+                <CameraStill
+                  frame={event.frame}
+                  at={event.lastSeenAt}
+                  alt={`Drawn still from ${event.camera}. ${event.detection.summary}, outlined in the frame.`}
+                />
+              </div>
+            )}
+            <div className="px-5 py-3">
+              <p className="text-[14px] leading-snug">
+                <span className="text-[12.5px] text-muted">Observed </span>
+                <span className="font-medium">{event.detection.summary}.</span>{" "}
+                <span className="text-dim">
+                  {BAND_WORDS[event.detection.band]} confidence in what it saw.
+                </span>
+              </p>
+              {presence && <PresenceLine presence={presence} onLook={lookAgain} />}
             </div>
-            <p className="mt-2.5 text-[14px] text-text">{event.detection.summary}</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-dim">
-              {BAND_WORDS[event.detection.band]} confidence in what it saw. {event.detection.note}
-            </p>
-            {presence && <PresenceLine presence={presence} onLook={lookAgain} />}
-          </Block>
+          </div>
 
-            </div>
-            <div className="[&>section:last-child]:border-b-0">
-              <Block title="What the agent recommends" note="Recommended">
-                <p className="text-[15px] text-text">{event.proposal.label}</p>
-                <p className="mt-1 text-[13px] leading-relaxed text-dim">
-                  {BAND_WORDS[event.agentAction.band]} confidence before the console checked
-                  anything.
-                  {check.lowered && (
-                    <>
-                      {" "}
-                      <span className="text-text">Now {BAND_WORDS[check.actionBand].toLowerCase()}</span>,
-                      because {check.loweredBecause}.
-                    </>
-                  )}
-                </p>
-              </Block>
-              <Evidence
-            event={event}
-            v={check.verification}
-            now={now}
-            onRecheck={recheck}
-          />
-
-            </div>
+          <div className="grid border-b border-line xl:grid-cols-2">
+            <section aria-label="What the agent recommends" className="px-5 py-4 xl:border-r xl:border-line">
+              <p className="text-[12.5px] text-muted">AI recommendation</p>
+              <p className="mt-1 text-[16px] leading-snug font-medium">{event.proposal.label}</p>
+              <p className="mt-1 text-[13.5px] leading-[1.5] text-dim">
+                {BAND_WORDS[event.agentAction.band]} confidence when recommended at{" "}
+                {formatClock(event.recommendedAt)}.
+                {check.lowered && ` Lowered to ${BAND_WORDS[check.actionBand].toLowerCase()} by the console.`}
+              </p>
+            </section>
+            <Evidence event={event} v={check.verification} now={now} onRecheck={recheck} />
           </div>
 
           <Reasoning
@@ -246,41 +255,48 @@ function CaseHeader({
         >
           {event.plate === "—" ? event.zone : event.plate}
         </h1>
-        <BandChip band={check.actionBand} />
-        {check.lowered && <DemotedChip />}
-        <Chip>
-          <span className="font-mono">{event.id.toUpperCase()}</span>
-        </Chip>
+        <CaseStatusChip check={check} />
+        <span className="font-mono text-[12px] text-muted">{event.id.toUpperCase()}</span>
       </div>
       <dl className="mt-2 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[12px]">
-        <Fact label="Camera">{event.camera}</Fact>
-        <Fact label="Location">{event.zone}</Fact>
+        <Fact label="Location">{event.zone}, {event.camera}</Fact>
+        <Fact label="Stopped">
+          <span className="tabular-nums">{formatClock(event.arrivedAt)}</span>
+        </Fact>
         <Fact label="Detected">
-          <span className="font-mono">{formatClock(event.recordedAt)}</span>
+          <span className="tabular-nums">{formatClock(event.recordedAt)}</span>
+        </Fact>
+        <Fact label="Recommended">
+          <span className="tabular-nums">{formatClock(event.recommendedAt)}</span>
+        </Fact>
+        <Fact label="Latest frame">
+          <span className="tabular-nums">{formatClockSeconds(event.lastSeenAt)}</span>
         </Fact>
         <Fact label="Waiting">
-          <span className="font-mono">{formatWait(event.recordedAt, now)}</span>
-        </Fact>
-        <Fact label="Time now">
-          <span className="font-mono">{formatClockSeconds(now)}</span>
+          <span className="tabular-nums">{formatWait(event.recordedAt, now)}</span>
         </Fact>
       </dl>
     </header>
   );
 }
 
+function agoText(from: string, now: string): string {
+  const seconds = (new Date(now).getTime() - new Date(from).getTime()) / 1000;
+  return seconds < 5 ? ", just now" : `, ${formatDuration(seconds)} ago`;
+}
+
 const EVIDENCE_TITLE: Record<Verification["status"], string> = {
-  conflict: "Booking found in the dock schedule",
+  conflict: "Scheduled delivery",
   expired: "Booking found, already ended",
-  supports: "Nothing in the dock schedule changes this",
-  unavailable: "Dock schedule could not be read",
-  checking: "Reading the dock schedule",
+  supports: "Nothing changes the rule",
+  unavailable: "Could not be read",
+  checking: "Reading…",
   "not-applicable": "Nothing to check",
 };
 
 /**
- * What the console verified, with the time it was read and the time it is
- * judged at. A booking that ends while the operator reads shows it here.
+ * What the console verified, with the time it was read. Compact, because it
+ * sits beside the recommendation; the full record opens on request.
  */
 function Evidence({
   event,
@@ -296,87 +312,62 @@ function Evidence({
   const [open, setOpen] = useState(false);
   if (!event.policy.check) {
     return (
-      <Block title="What the console checked" note="Verified">
-        <p className="text-[13px] leading-relaxed text-dim">{v.summary}</p>
-      </Block>
+      <section aria-label="What the console checked" className="px-5 py-4">
+        <p className="text-[12.5px] text-muted">Independent check</p>
+        <p className="mt-1 text-[13.5px] leading-[1.5] text-dim">{v.summary}</p>
+      </section>
     );
   }
   const attention = v.status === "conflict" || v.status === "unavailable";
   return (
-    <Block
-      title="What the console checked"
-      note="Verified, in a system the agent cannot read"
-      className={attention ? "border-l-2 border-l-warn bg-warn-dim/30" : ""}
+    <section
+      aria-label="What the console checked"
+      className={`px-5 py-4 ${attention ? "bg-warn-dim/40 shadow-[inset_0_2px_0_var(--color-warn)]" : ""}`}
     >
       <div aria-live="polite">
-        <p className="text-[15px] font-medium text-text">{EVIDENCE_TITLE[v.status]}</p>
-        <p className="mt-1 text-[14px] leading-relaxed text-text">{v.summary}</p>
-      </div>
-
-      <dl className="mt-2.5 space-y-1.5">
-        <Row label="Source">
-          <span className="text-dim">Dock schedule, owned by the dock office</span>
-        </Row>
-        <Row label="Read at">
-          <span className="font-mono text-[12px] text-dim">
-            {v.retrievedAt ? formatClockSeconds(v.retrievedAt) : "Not read yet"}
-          </span>
-          {v.retrievedAt && (
-            <span className="ml-2 text-dim">
-              {formatDuration((new Date(now).getTime() - new Date(v.retrievedAt).getTime()) / 1000)} ago.
-              It is read again at the moment you decide.
-            </span>
-          )}
-        </Row>
-        {v.status === "conflict" && v.secondsLeft !== null && (
-          <Row label="Booking ends">
-            <span className="font-mono text-[12px] text-text">{formatClock(v.record!.validUntil)}</span>
-            <span className="ml-2 text-dim">in {formatDuration(v.secondsLeft)}</span>
-          </Row>
-        )}
-      </dl>
-
-      {v.stale && (
-        <p className="mt-2 text-[12px] leading-relaxed text-warn-strong">
-          This read is more than 2 minutes old. Read it again before relying on it.
+        <p className={`text-[12.5px] ${attention ? "text-warn-strong" : "text-muted"}`}>
+          Verified dock schedule <span className="text-muted">(the agent cannot read it)</span>
         </p>
-      )}
-
-      <div className="mt-3 flex flex-wrap gap-2">
+        <p className="mt-1 text-[16px] leading-snug font-medium">{EVIDENCE_TITLE[v.status]}</p>
+        <p className="mt-1 text-[13.5px] leading-[1.5] text-dim">
+          {v.status === "conflict" && v.record
+            ? `Authorised until ${formatClock(v.record.validUntil)}, booking ${v.record.id}. Ends in ${formatDuration(v.secondsLeft ?? 0)}.`
+            : v.summary}
+        </p>
+      </div>
+      <p className="mt-2 text-[12.5px] text-muted">
+        {v.retrievedAt
+          ? `Read at ${formatClockSeconds(v.retrievedAt)}${agoText(v.retrievedAt, now)}. Read again when you decide.`
+          : "Not read yet."}{" "}
         {v.record && (
-          <button
-            type="button"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            className="rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
-          >
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="underline underline-offset-2 hover:text-text">
             {open ? "Hide the record" : `Show record ${v.record.id}`}
           </button>
-        )}
+        )}{" "}
         <button
           type="button"
           onClick={onRecheck}
           disabled={v.status === "checking"}
-          className="rounded-[4px] border border-line px-3 py-1.5 text-[13px] text-dim hover:border-line-strong hover:text-text disabled:opacity-50"
+          className="underline underline-offset-2 hover:text-text disabled:opacity-50"
         >
           {v.status === "checking" ? "Reading…" : "Read the schedule again"}
         </button>
-      </div>
-
+      </p>
+      {v.stale && (
+        <p className="mt-1.5 text-[12.5px] text-warn-strong">
+          This read is more than 2 minutes old. Read it again before relying on it.
+        </p>
+      )}
       {open && v.record && (
-        <dl className="mt-3 space-y-1 border-l border-line-strong pl-4 text-[13px]">
+        <dl className="mt-3 space-y-1 border-l border-line-strong pl-3 text-[13px]">
           <Row label="Record">
-            <span className="font-mono text-[12px] text-dim">{v.record.id}</span>{" "}
-            <span className="text-dim">{v.record.kind}</span>
+            <span className="text-dim">{v.record.id}, {v.record.kind}</span>
           </Row>
           <Row label="Vehicle">
-            <span className="font-mono text-[12px] text-dim">{v.record.plate}</span>
-          </Row>
-          <Row label="Where">
-            <span className="text-dim">{v.record.zone}</span>
+            <span className="text-dim">{v.record.plate}, {v.record.zone}</span>
           </Row>
           <Row label="Valid">
-            <span className="font-mono text-[12px] text-dim">
+            <span className="text-dim tabular-nums">
               {formatClock(v.record.validFrom)} to {formatClock(v.record.validUntil)}
             </span>
           </Row>
@@ -392,7 +383,7 @@ function Evidence({
           )}
         </dl>
       )}
-    </Block>
+    </section>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useConsole } from "./ConsoleProvider";
-import { BandChip, DemotedChip } from "./StatusChip";
+import { CaseStatusChip } from "./StatusChip";
 import type { Placed } from "@/lib/priority";
 import { waitingFor } from "@/lib/site";
 import type { CrossCheck } from "@/lib/types";
@@ -112,8 +112,7 @@ function Row({
 
         <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] text-dim">{placed.why}</span>
-          <BandChip band={check.actionBand} />
-          {check.lowered && <DemotedChip />}
+          <CaseStatusChip check={check} />
           <span className="ml-auto truncate font-mono text-[10px] text-muted">
             {event.frame.cameraLabel}
           </span>

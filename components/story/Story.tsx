@@ -44,7 +44,7 @@ export function Story({ initial = "open" }: { initial?: Step }) {
 
   return (
     <div className="story min-h-full">
-      <header className="mx-auto flex max-w-[1200px] items-baseline justify-between px-5 pt-5 text-[15px] sm:px-8 sm:pt-6">
+      <header className="mx-auto flex max-w-[1200px] items-baseline justify-between px-5 pt-3.5 text-[15px] sm:px-8 sm:pt-6">
         <span className="font-medium">Agent Action</span>
         <a href={AUTHOR.url} className="story-link">
           {AUTHOR.name}
@@ -52,18 +52,18 @@ export function Story({ initial = "open" }: { initial?: Step }) {
       </header>
 
       <main className="mx-auto max-w-[1200px] pb-10 sm:px-8">
-        <div className={`px-5 sm:px-0 ${open ? "pt-7 pb-6 sm:pt-12 sm:pb-8" : "pt-4 pb-4 sm:pt-6 sm:pb-5"}`}>
+        <div className={`px-5 sm:px-0 ${open ? "pt-4 pb-4 sm:pt-12 sm:pb-8" : "pt-3 pb-3 sm:pt-6 sm:pb-5"}`}>
           <h1
             ref={headingRef}
             tabIndex={-1}
             className={`font-display tracking-[-0.012em] text-balance outline-none ${
-              open ? "text-[44px] leading-[1.02] sm:text-[84px] sm:leading-[0.98]" : "text-[30px] leading-[1.05] sm:text-[44px]"
+              open ? "text-[38px] leading-[1.02] sm:text-[84px] sm:leading-[0.98]" : "text-[30px] leading-[1.05] sm:text-[44px]"
             }`}
           >
             Would you approve this?
           </h1>
           {open && (
-            <p className="mt-3 max-w-[30ch] text-[18px] leading-[1.45] text-[var(--ink-2)] sm:mt-4 sm:max-w-none sm:text-[21px]">
+            <p className="mt-2 max-w-[34ch] text-[16.5px] leading-[1.4] text-[var(--ink-2)] sm:mt-4 sm:max-w-none sm:text-[21px]">
               An AI agent wants to tow a trailer. You have the final say.
             </p>
           )}
@@ -90,14 +90,14 @@ export function Story({ initial = "open" }: { initial?: Step }) {
                       }
                     : null
                 }
-                className="aspect-[16/9] w-full"
+                className={`w-full ${open ? "aspect-[16/8] sm:aspect-[16/9]" : "aspect-[16/9]"}`}
               />
               <div className={open ? "hidden sm:block" : ""}>
                 <Timeline g={g} />
               </div>
             </div>
 
-            <div className="p-5 sm:p-6" aria-live="polite">
+            <div className={`sm:p-6 ${open ? "px-5 pt-4 pb-5" : "p-5"}`} aria-live="polite">
               {g.notice && <p className="mb-4 border-l-2 border-[var(--mark)] pl-3 text-[14px]">{g.notice}</p>}
               {g.step === "open" && <Proposal g={g} />}
               {g.step === "evidence" && <Evidence g={g} until={until} />}
@@ -142,14 +142,14 @@ function Proposal({ g }: { g: Guided }) {
   return (
     <div>
       <p className="text-[14px] text-[var(--p-ink-2)]">AI recommendation</p>
-      <p className="mt-1 text-[28px] leading-[1.12] font-medium tracking-[-0.01em]">Dispatch a tow truck</p>
-      <p className="mt-1 text-[16px] text-[var(--p-ink-2)]">{g.event.zone}</p>
+      <p className="mt-0.5 text-[25px] leading-[1.12] font-medium tracking-[-0.01em] sm:mt-1 sm:text-[28px]">Dispatch a tow truck</p>
+      <p className="mt-0.5 text-[15.5px] text-[var(--p-ink-2)] sm:mt-1 sm:text-[16px]">{g.event.zone}</p>
 
       <Durations stationary={stationary} allowed={5} at={formatClock(g.event.recommendedAt)} />
 
-      <p className="mt-4 text-[15px] text-[var(--p-ink)]">Dispatching a tow cannot be undone.</p>
+      <p className="mt-3 text-[15px] text-[var(--p-ink)] sm:mt-4">Dispatching a tow cannot be undone.</p>
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
+      <div className="mt-4 flex flex-col gap-1 sm:mt-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
         <button type="button" onClick={g.begin} className="story-primary">
           Review evidence
         </button>
@@ -166,8 +166,8 @@ function Durations({ stationary, allowed, at }: { stationary: number; allowed: n
   const max = 8;
   const pct = (m: number) => `${(m / max) * 100}%`;
   return (
-    <figure className="mt-5">
-      <div className="relative space-y-2.5">
+    <figure className="mt-3 sm:mt-5">
+      <div className="relative space-y-2">
         <Bar label="Stationary" value={`${stationary} min`} width={pct(stationary)} tone="observed" />
         <Bar label="Allowed" value={`${allowed} min`} width={pct(allowed)} tone="rule" />
         <span
@@ -176,7 +176,7 @@ function Durations({ stationary, allowed, at }: { stationary: number; allowed: n
           style={{ left: `calc(5.5rem + (100% - 5.5rem - 3.5rem) * ${allowed / max})` }}
         />
       </div>
-      <figcaption className="mt-2.5 text-[13px] text-[var(--p-ink-3)]">
+      <figcaption className="mt-2 text-[13px] text-[var(--p-ink-3)]">
         Measured at {at}, when the agent recommended.
       </figcaption>
     </figure>

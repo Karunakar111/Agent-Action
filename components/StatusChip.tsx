@@ -1,4 +1,4 @@
-import type { ConfidenceBand } from "@/lib/types";
+import type { ConfidenceBand, CrossCheck } from "@/lib/types";
 
 /**
  * Status as a word plus a shape, never as colour alone.
@@ -51,4 +51,21 @@ export function Chip({
       {children}
     </span>
   );
+}
+
+/**
+ * One label for a case's state, not a stack of them. When the console has
+ * found something, that finding is the label ("Conflicting booking"); the
+ * confidence band only shows when nothing more specific explains it.
+ */
+export function CaseStatusChip({ check }: { check: CrossCheck }) {
+  const status = check.verification.status;
+  if (status === "conflict") {
+    return <Chip className="border-warn/50 bg-warn-dim text-warn-strong">Conflicting booking</Chip>;
+  }
+  if (status === "unavailable") {
+    return <Chip className="border-warn/50 bg-warn-dim text-warn-strong">Schedule unavailable</Chip>;
+  }
+  if (check.lowered) return <DemotedChip />;
+  return <BandChip band={check.actionBand} />;
 }

@@ -7,6 +7,9 @@ import { formatClock, formatClockSeconds } from "@/lib/time";
  * box, the camera's on-screen text and any annotation are drawn by the
  * interface over the image, never burned into it.
  *
+ * The camera's own on-screen text runs along the bottom edge, so the top
+ * of the frame stays clear for annotations.
+ *
  * Everything sits on a 16:9 plane sized to cover the figure, so the box and
  * the annotation stay on the trailer however the figure is cropped.
  */
@@ -47,7 +50,7 @@ export function CameraFrame({
           style={{ left: `${b.left}%`, top: `${b.top}%`, width: `${b.width}%`, height: `${b.height}%` }}
         >
           {boxLabel && (
-            <span className="absolute top-full left-[-2px] mt-[2px] bg-[#E2B13C] px-1.5 py-0.5 text-[12px] leading-[1.25] font-medium whitespace-nowrap text-[#1b1606]">
+            <span className="absolute bottom-0 left-0 bg-[#E2B13C] px-1.5 py-0.5 text-[12px] leading-[1.25] font-medium whitespace-nowrap text-[#1b1606]">
               {boxLabel}
             </span>
           )}
@@ -76,14 +79,10 @@ export function CameraFrame({
       {osd && (
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-x-0 top-0 flex justify-between px-3 pt-2.5 font-mono text-[11.5px] tracking-[0.02em] text-white/90 [text-shadow:0_1px_2px_rgba(0,0,0,.7)] sm:px-4 ${
-            annotation ? "@max-[35rem]:hidden" : ""
-          }`}
+          className="pointer-events-none absolute right-3 bottom-2.5 font-mono text-[11.5px] tracking-[0.02em] text-white/90 tabular-nums [text-shadow:0_1px_2px_rgba(0,0,0,.75)] sm:right-4"
         >
-          <span>{f.camera}</span>
-          <span className="tabular-nums">
-            {f.capturedAt.slice(0, 10)} {formatClockSeconds(f.capturedAt)}
-          </span>
+          <span className="@max-[30rem]:hidden">{f.camera} {f.capturedAt.slice(0, 10)} </span>
+          {formatClockSeconds(f.capturedAt)}
         </span>
       )}
       {f.simulated && (

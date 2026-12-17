@@ -115,7 +115,7 @@ function Tab({
 export function PrototypeFooter() {
   return (
     <footer className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line bg-surface px-4 py-1.5 text-[11px] text-muted">
-      <span>Prototype · fixture data, no live cameras</span>
+      <span>Prototype. Fixture data, no live cameras.</span>
       <Link
         href="/states"
         className="underline decoration-line-strong underline-offset-2 hover:text-dim"

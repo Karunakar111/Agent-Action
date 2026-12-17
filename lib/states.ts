@@ -60,7 +60,7 @@ export const STATE_GROUPS: StateGroup[] = [
       {
         name: "Booking already ended",
         description:
-          "The booking was valid when the trailer was seen at 14:12 and ended at 14:20. Judged at decision time, the rule applies again.",
+          "The booking was valid when the trailer stopped at 14:19 and ended at 14:22, before the agent recommended at 14:25. Judged at decision time, the rule applies again.",
         href: "/console?state=exception-expired",
       },
       {
@@ -71,7 +71,7 @@ export const STATE_GROUPS: StateGroup[] = [
       {
         name: "Booking ended, trailer has left",
         description:
-          "The booking ended at 14:20, so the rule applies again. Open the tow and ask the camera to look again: it reports the trailer has gone, and the tow is withdrawn. A booking ending is not proof the vehicle is still there.",
+          "The booking ended at 14:22, so the rule applies again. Open the tow and ask the camera to look again: it reports the trailer has gone, and the tow is withdrawn. A booking ending is not proof the vehicle is still there.",
         href: "/console?state=exception-expired&presence=gone",
       },
       {

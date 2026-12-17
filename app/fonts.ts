@@ -5,9 +5,9 @@ import localFont from "next/font/local";
  * LICENSE files beside them). Hosting them here removes the build's
  * dependency on Google Fonts.
  *
- * Geist is the console's face. The others belong to the three visual
- * directions under /explore and are not preloaded: a browser fetches one
- * only when a page uses it.
+ * Instrument Sans is the interface face and Instrument Serif the story's
+ * one display line. Geist Mono sets the camera's on-screen text. Geist is
+ * kept for the drawn camera stills.
  */
 export const geist = localFont({
   src: "./fonts/geist-latin-wght-normal.woff2",
@@ -23,53 +23,11 @@ export const geistMono = localFont({
   display: "swap",
 });
 
-export const newsreader = localFont({
-  src: [
-    { path: "./fonts/newsreader-latin-wght-normal.woff2", style: "normal", weight: "200 800" },
-    { path: "./fonts/newsreader-latin-wght-italic.woff2", style: "italic", weight: "200 800" },
-  ],
-  variable: "--font-newsreader",
-  display: "swap",
-  preload: false,
-});
-
-export const plexSans = localFont({
-  src: [
-    { path: "./fonts/ibm-plex-sans-latin-400-normal.woff2", weight: "400" },
-    { path: "./fonts/ibm-plex-sans-latin-500-normal.woff2", weight: "500" },
-    { path: "./fonts/ibm-plex-sans-latin-600-normal.woff2", weight: "600" },
-  ],
-  variable: "--font-plex-sans",
-  display: "swap",
-  preload: false,
-});
-
-export const plexCondensed = localFont({
-  src: [
-    { path: "./fonts/ibm-plex-sans-condensed-latin-500-normal.woff2", weight: "500" },
-    { path: "./fonts/ibm-plex-sans-condensed-latin-600-normal.woff2", weight: "600" },
-  ],
-  variable: "--font-plex-condensed",
-  display: "swap",
-  preload: false,
-});
-
-export const plexMono = localFont({
-  src: [
-    { path: "./fonts/ibm-plex-mono-latin-400-normal.woff2", weight: "400" },
-    { path: "./fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500" },
-  ],
-  variable: "--font-plex-mono",
-  display: "swap",
-  preload: false,
-});
-
 export const instrumentSans = localFont({
   src: "./fonts/instrument-sans-latin-wght-normal.woff2",
   variable: "--font-instrument-sans",
   weight: "400 700",
   display: "swap",
-  preload: false,
 });
 
 export const instrumentSerif = localFont({
@@ -85,10 +43,6 @@ export const instrumentSerif = localFont({
 export const fontVariables = [
   geist,
   geistMono,
-  newsreader,
-  plexSans,
-  plexCondensed,
-  plexMono,
   instrumentSans,
   instrumentSerif,
 ]

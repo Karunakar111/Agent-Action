@@ -16,7 +16,7 @@ decisions are fixtures.
 
 ## The case it is built around
 
-A trailer has been waiting in Loading Zone C for six minutes. The site rule
+A trailer stopped in Loading Zone C at 14:19. At 14:25 the agent recommends a tow: it has been there six minutes. The site rule
 (LZ-03) tows anything left there for more than five, unless the dock office
 has scheduled a delivery for it. The agent is looking straight at the trailer
 and is not confused: **what it saw is right.**
@@ -44,10 +44,18 @@ confidence is never touched, because detection was never the problem.
 
 ## Evidence is judged at decision time
 
-Four times are kept apart everywhere: when the camera **detected** the event,
-when the console **read** the schedule, when the operator **decided**, and when
-the action **lands** in the world (a tow dispatched at 14:26 arrives at about
-14:32).
+Times are kept apart everywhere, and tested for consistency
+(`tests/logic.test.ts`):
+
+| Time | Loading zone case |
+|---|---|
+| Arrived (stopped) | 14:19 |
+| Detected (threshold crossed) | 14:24 |
+| Agent recommended ("six minutes") | 14:25 |
+| Latest camera frame (the frame shown, and its on-screen time) | 14:25:40 |
+| Review starts | 14:26, at the visitor's first action |
+| Decided | the moment of commit |
+| Lands in the world | a tow arrives about six minutes after dispatch |
 
 The schedule can return five things, and each has its own treatment:
 
@@ -104,8 +112,8 @@ confidence beside the console's when they differ.
 
 Safety first, then anything time limited, then the longest wait. Waiting raises
 a routine event one tier after 20 minutes, never to safety. A person in a
-vehicle lane is always first. The guided walkthrough opens the loading zone
-case by id, whatever its place in the queue.
+vehicle lane is always first. Opening a case never moves it: the guided link
+(`/console?event=evt-2291`) opens the trailer while the queue keeps its order.
 
 ## After the decision
 
@@ -140,7 +148,8 @@ npm install
 npx next dev
 ```
 
-Then <http://localhost:3000>. Every state loads from a link; `/states` lists
+Then <http://localhost:3000>: the story at `/`, the console at `/console`,
+the design rationale at `/design`. Every state loads from a link; `/states` lists
 them. For testing, `/console` also takes `?schedule=valid|expired|missing|unavailable`,
 `?at=HH:MM:SS` to start the session clock, and `?event=` to open one case first.
 
@@ -154,7 +163,9 @@ npm run typecheck
 
 A portfolio piece, not a product. Demo data is static JSON in `/data`; there is
 no database, no camera integration and no real dock schedule integration. The
-stills are drawn in `components/CameraStill.tsx`. `/api/triage` is stubbed.
+loading zone frame is simulated (`scripts/render-cctv.py`); replace it by
+editing `data/evidence.json` (image, frame time, subject box, annotation
+anchor). The other stills are drawn in `components/CameraStill.tsx`. `/api/triage` is stubbed.
 Auth, settings, onboarding and mobile layouts are out of scope. Built for
 1440×900. The operator is hardcoded and the session lives in memory, so a
 reload resets it.
