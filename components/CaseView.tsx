@@ -36,6 +36,8 @@ export function CaseView({
 }) {
   const {
     options,
+    presence,
+    lookAgain,
     now,
     notice,
     decide,
@@ -46,6 +48,9 @@ export function CaseView({
     shortcuts,
   } = useConsole();
   const [reasoningOpen, setReasoningOpen] = useState(check.actionBand !== "clear");
+  // How much reasoning stands without a click is set once, when the case
+  // opens. If the evidence changes later, what the operator expanded stays.
+  const [reasoningLead] = useState(check.actionBand === "clear" ? 1 : 99);
   const [rejectOpen, setRejectOpen] = useState(openReject);
   const [confirmFor, setConfirmFor] = useState<string | null>(openConfirm);
   const [retrying, setRetrying] = useState(false);
@@ -166,8 +171,12 @@ export function CaseView({
             </p>
           )}
 
+          {/* Above the fold at 1366x768 and up: what the camera saw beside
+              what the agent wants and what the console verified. */}
+          <div className="grid border-b border-line xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <div className="xl:border-r xl:border-line [&>section]:border-b-0">
           <Block title="What the camera saw" note="Observed">
-            <div className="max-w-2xl overflow-hidden rounded-[6px] border border-line-strong bg-sunken p-1">
+            <div className="overflow-hidden rounded-[6px] border border-line-strong bg-sunken p-1">
               <CameraStill
                 frame={event.frame}
                 at={event.recordedAt}
@@ -178,11 +187,38 @@ export function CaseView({
             <p className="mt-1 text-[13px] leading-relaxed text-dim">
               {BAND_WORDS[event.detection.band]} confidence in what it saw. {event.detection.note}
             </p>
+            {presence && <PresenceLine presence={presence} onLook={lookAgain} />}
           </Block>
+
+            </div>
+            <div className="[&>section:last-child]:border-b-0">
+              <Block title="What the agent recommends" note="Recommended">
+                <p className="text-[15px] text-text">{event.proposal.label}</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-dim">
+                  {BAND_WORDS[event.agentAction.band]} confidence before the console checked
+                  anything.
+                  {check.lowered && (
+                    <>
+                      {" "}
+                      <span className="text-text">Now {BAND_WORDS[check.actionBand].toLowerCase()}</span>,
+                      because {check.loweredBecause}.
+                    </>
+                  )}
+                </p>
+              </Block>
+              <Evidence
+            event={event}
+            v={check.verification}
+            now={now}
+            onRecheck={recheck}
+          />
+
+            </div>
+          </div>
 
           <Reasoning
             lines={event.reasoning}
-            lead={check.actionBand === "clear" ? 1 : 99}
+            lead={reasoningLead}
             failed={reasoningFailed}
             retrying={retrying}
             open={reasoningOpen}
@@ -190,38 +226,12 @@ export function CaseView({
             onRetry={retryReasoning}
           />
 
-          <Block title="What the agent recommends" note="Recommended">
-            <p className="text-[15px] text-text">{event.proposal.label}</p>
-            <dl className="mt-2 space-y-1.5">
-              <Row label="Its confidence">
-                <span className="text-dim">
-                  {BAND_WORDS[event.agentAction.band]}, before the console checked anything.
-                </span>
-              </Row>
-              {check.lowered && (
-                <Row label="After checking">
-                  <span className="text-text">{BAND_WORDS[check.actionBand]}.</span>{" "}
-                  <span className="text-dim">
-                    Lowered because {check.loweredBecause}.
-                  </span>
-                </Row>
-              )}
-              <Row label="Site rule">
-                <span className="text-dim">
-                  <span className="font-mono text-[12px]">{event.policy.id}</span>{" "}
-                  {event.policy.rule}
-                  {event.policy.exception && ` ${event.policy.exception}`}
-                </span>
-              </Row>
-            </dl>
+          <Block title="Site rule">
+            <p className="text-[13px] leading-relaxed text-dim">
+              <span className="font-mono text-[12px]">{event.policy.id}</span> {event.policy.rule}
+              {event.policy.exception && ` ${event.policy.exception}`}
+            </p>
           </Block>
-
-          <Evidence
-            event={event}
-            v={check.verification}
-            now={now}
-            onRecheck={recheck}
-          />
 
           {check.repeats.length > 0 && (
             <Block title="Earlier decisions on this vehicle" note="History, not evidence">
@@ -254,6 +264,8 @@ export function CaseView({
         retrying={retrying}
         confirmFor={confirmFor}
         rejectOpen={rejectOpen}
+        presence={presence}
+        onLook={lookAgain}
         onPick={pick}
         onCloseConfirm={() => setConfirmFor(null)}
         onCommit={commit}
@@ -264,6 +276,36 @@ export function CaseView({
         onCloseReject={() => setRejectOpen(false)}
         onReject={(reason) => decide("reject", null, reason)}
       />
+    </div>
+  );
+}
+
+/** The camera's latest view of the subject, with a way to ask for a new one. */
+export function PresenceLine({
+  presence,
+  onLook,
+}: {
+  presence: import("@/lib/types").Presence;
+  onLook: () => void;
+}) {
+  return (
+    <div
+      aria-live="polite"
+      className={`mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] ${
+        presence.status === "present" ? "text-dim" : "text-warn-strong"
+      }`}
+    >
+      <span>{presence.summary}</span>
+      {presence.status !== "gone" && (
+        <button
+          type="button"
+          onClick={onLook}
+          disabled={presence.status === "looking"}
+          className="rounded-[4px] border border-line px-2.5 py-1 text-[12px] text-dim hover:border-line-strong hover:text-text disabled:opacity-50"
+        >
+          {presence.status === "looking" ? "Looking…" : "Ask the camera to look again"}
+        </button>
+      )}
     </div>
   );
 }

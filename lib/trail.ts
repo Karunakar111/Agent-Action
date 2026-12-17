@@ -27,6 +27,8 @@ export interface Outcome {
   verification: Verification;
   /** Why the operator went against verified or unchecked evidence. */
   againstReason?: string;
+  /** The camera frame a vehicle action relied on. */
+  seenAt?: string;
 }
 
 const BAND_WORD: Record<ConfidenceBand, string> = {
@@ -136,6 +138,13 @@ export function sentenceOf(entry: TrailEntry): string {
     parts.push(`${entry.operator} rejected it: ${entry.rejectedFor!.label.toLowerCase()}.`);
   }
 
+  if (entry.honours) {
+    parts.push(`This follows booking ${entry.honours.recordId} in the dock schedule, recorded as the supporting evidence.`);
+  }
+  if (entry.seenAt) {
+    parts.push(`The camera showed the vehicle still there at ${formatClockSeconds(entry.seenAt)}.`);
+  }
+
   if (entry.againstEvidence) {
     parts.push(`Went ahead against the dock schedule. Reason given: ${entry.againstEvidence.reason.toLowerCase()}.`);
   }
@@ -199,6 +208,13 @@ export function entryFor(outcome: Outcome): TrailEntry {
             recheckedAtDecision: true,
           },
     againstEvidence: outcome.againstReason ? { reason: outcome.againstReason } : undefined,
+    // Honouring a booking is recorded with the booking itself, so the log
+    // says why without asking the operator for a reason.
+    honours:
+      action?.alignsWithRecord && v.status === "conflict" && v.record
+        ? { recordId: v.record.id, retrievedAt: v.retrievedAt ?? undefined }
+        : undefined,
+    seenAt: action?.needsPresence ? outcome.seenAt : undefined,
     took: action
       ? { id: action.id, label: action.label, reversibility: action.reversibility }
       : undefined,

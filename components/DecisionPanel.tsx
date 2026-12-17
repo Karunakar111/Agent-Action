@@ -5,7 +5,7 @@ import { Chip } from "./StatusChip";
 import { UNDO_SECONDS } from "./DecisionStrip";
 import type { OptionView, Options } from "@/lib/console";
 import { formatClock } from "@/lib/time";
-import type { CrossCheck, RejectReason, Reversibility, TriageEvent } from "@/lib/types";
+import type { CrossCheck, Presence, RejectReason, Reversibility, TriageEvent } from "@/lib/types";
 
 /**
  * Risk as a short label plus a sentence, never colour alone. Only `final`
@@ -53,6 +53,8 @@ export function DecisionPanel({
   retrying,
   confirmFor,
   rejectOpen,
+  presence = null,
+  onLook = () => {},
   onPick,
   onCloseConfirm,
   onCommit,
@@ -70,6 +72,8 @@ export function DecisionPanel({
   /** The option whose confirmation step is open. */
   confirmFor: string | null;
   rejectOpen: boolean;
+  presence?: Presence | null;
+  onLook?: () => void;
   onPick: (o: OptionView) => void;
   onCloseConfirm: () => void;
   onCommit: (o: OptionView, againstReason?: string) => void;
@@ -106,6 +110,8 @@ export function DecisionPanel({
           event={event}
           check={check}
           now={now}
+          presence={presence}
+          onLook={onLook}
           onCancel={onCloseConfirm}
           onCommit={onCommit}
         />
@@ -162,6 +168,8 @@ export function DecisionPanel({
                         " Asks for a reason and the plate before it runs."}
                       {o.friction === "reason" && " Asks for a reason before it runs."}
                       {o.friction === "wait" && " Available once the dock schedule is read."}
+                      {o.friction === "observe" &&
+                        " The camera's view of the vehicle is too old. Asks for a fresh look first."}
                     </span>
                   </button>
                 </li>
@@ -248,6 +256,8 @@ function Confirm({
   event,
   check,
   now,
+  presence,
+  onLook,
   onCancel,
   onCommit,
 }: {
@@ -255,6 +265,8 @@ function Confirm({
   event: TriageEvent;
   check: CrossCheck;
   now: string;
+  presence: Presence | null;
+  onLook: () => void;
   onCancel: () => void;
   onCommit: (o: OptionView, againstReason?: string) => void;
 }) {
@@ -283,8 +295,13 @@ function Confirm({
 
   const finalReason = reason === "other" ? note.trim() : reason;
   const plateOk = plate.trim().toUpperCase() === event.plate.toUpperCase();
+  const [untimed, setUntimed] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
   const ready =
-    option.friction !== "wait" && (!needsReason || Boolean(finalReason)) && (!needsPlate || plateOk);
+    option.friction !== "wait" &&
+    option.friction !== "observe" &&
+    (!needsReason || Boolean(finalReason)) &&
+    (!needsPlate || plateOk);
 
   return (
     <section aria-labelledby="confirm-heading" className="border-b border-line px-4 py-3.5">
@@ -365,10 +382,49 @@ function Confirm({
         </label>
       )}
 
+      {option.friction === "observe" && presence && (
+        <div className="mt-3 border-l-2 border-warn pl-3">
+          <p className="text-[13px] leading-relaxed text-text">{presence.summary}</p>
+          <p className="mt-1 text-[12px] leading-relaxed text-muted">
+            A booking ending does not show the vehicle is still there. Get a current view
+            before dispatching.
+          </p>
+          <button
+            type="button"
+            onClick={onLook}
+            disabled={presence.status === "looking"}
+            className="mt-2 rounded-[4px] border border-line-strong bg-raised px-3 py-1.5 text-[13px] text-text hover:border-primary disabled:opacity-50"
+          >
+            {presence.status === "looking" ? "Looking…" : `Ask ${event.camera} to look again`}
+          </button>
+        </div>
+      )}
+
+      {option.friction === "hold" && untimed && (
+        <label className="mt-3 flex items-start gap-2 text-[13px] text-text">
+          <input
+            type="checkbox"
+            checked={acknowledged}
+            onChange={(e) => setAcknowledged(e.target.checked)}
+            className="mt-1"
+          />
+          <span>I understand this cannot be undone or corrected.</span>
+        </label>
+      )}
+
       <div className="mt-3.5 flex flex-wrap gap-2">
-        {option.friction === "hold" ? (
+        {option.friction === "hold" && untimed ? (
+          <button
+            type="button"
+            disabled={!acknowledged}
+            onClick={() => acknowledged && onCommit(option)}
+            className="rounded-[4px] border border-final/60 bg-raised px-3.5 py-2 text-[13px] text-text disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {option.action.label}
+          </button>
+        ) : option.friction === "hold" ? (
           <HoldButton label={option.action.label} onDone={() => onCommit(option)} />
-        ) : (
+        ) : option.friction === "observe" ? null : (
           <button
             type="button"
             disabled={!ready}
@@ -376,6 +432,15 @@ function Confirm({
             className="rounded-[4px] border border-line-strong bg-raised px-3.5 py-2 text-[13px] text-text hover:border-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
             {option.friction === "wait" ? "Waiting for the dock schedule" : option.action.label}
+          </button>
+        )}
+        {option.friction === "hold" && !untimed && (
+          <button
+            type="button"
+            onClick={() => setUntimed(true)}
+            className="rounded-[4px] px-3 py-2 text-[13px] text-dim underline decoration-line-strong underline-offset-4 hover:text-text"
+          >
+            Use two steps instead of holding
           </button>
         )}
         <button

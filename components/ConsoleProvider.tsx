@@ -16,7 +16,7 @@ import { CorrectionOffer } from "./CorrectionOffer";
 import { DecisionStrip, UNDO_SECONDS } from "./DecisionStrip";
 import type { Strip } from "./DecisionStrip";
 import { AppHeader, PrototypeFooter } from "./AppHeader";
-import { checkAtCommit, crossCheck, optionsFor, verify } from "@/lib/console";
+import { checkAtCommit, crossCheck, optionsFor, presenceOf, verify } from "@/lib/console";
 import type { CommitCheck, Options } from "@/lib/console";
 import { GUIDED_EVENT_ID } from "@/lib/events";
 import { prioritise } from "@/lib/priority";
@@ -44,6 +44,7 @@ import type {
   Decision,
   DockSchedule,
   Lookup,
+  Presence,
   RejectReason,
   TrailEntry,
   TriageEvent,
@@ -63,6 +64,8 @@ export interface StateRequest {
   schedule?: ScheduleScenario;
   /** Session clock start, "HH:MM:SS". */
   at?: string;
+  /** What a fresh camera look finds: still there (default) or gone. */
+  presence?: "gone";
 }
 
 /** After a commit, number keys are ignored this long so a double press cannot act twice. */
@@ -72,6 +75,10 @@ interface Console {
   event: TriageEvent | undefined;
   check: CrossCheck | null;
   options: Options | null;
+  /** Is the current case's subject still in front of the camera? */
+  presence: Presence | null;
+  /** Ask the camera for a fresh view of the current case. */
+  lookAgain: () => void;
   held: { event: TriageEvent; entry: TrailEntry } | null;
   waiting: number;
   requeued: string | undefined;
@@ -152,10 +159,22 @@ export function ConsoleProvider({
   // Advanced every second, so a booking ending during review shows without a reload.
   const [now, setNow] = useState<string>(SITE.now);
   useEffect(() => {
-    if (!realStart.current) realStart.current = Date.now();
     const id = setInterval(() => setNow(nowAt()), 1000);
     return () => clearInterval(id);
   }, [nowAt]);
+  // The clock waits for the visitor. It starts at their first click or key,
+  // so a case left open in a background tab does not expire unseen.
+  useEffect(() => {
+    function begin() {
+      if (!realStart.current) realStart.current = Date.now();
+    }
+    window.addEventListener("pointerdown", begin, true);
+    window.addEventListener("keydown", begin, true);
+    return () => {
+      window.removeEventListener("pointerdown", begin, true);
+      window.removeEventListener("keydown", begin, true);
+    };
+  }, []);
 
   const [scenario, setScenario] = useState<ScheduleScenario>("valid");
 
@@ -222,9 +241,35 @@ export function ConsoleProvider({
     () => (event ? crossCheck(event, verificationFor(event, now), entries) : null),
     [entries, event, now, verificationFor],
   );
+
+  /* ---- presence: is the subject still there? ---- */
+
+  const [looks, setLooks] = useState<Record<string, { seenAt: string; looking: boolean; gone: boolean }>>({});
+  const [goneScenario, setGoneScenario] = useState(false);
+  const presenceAt = useCallback(
+    (ev: TriageEvent, at: string): Presence => {
+      const l = looks[ev.id];
+      return presenceOf(ev, l?.seenAt ?? ev.lastSeenAt, at, { gone: l?.gone, looking: l?.looking });
+    },
+    [looks],
+  );
+  const presence = useMemo(() => (event ? presenceAt(event, now) : null), [event, now, presenceAt]);
+
+  const lookAgain = useCallback(() => {
+    if (!event) return;
+    const id = event.id;
+    setLooks((l) => ({
+      ...l,
+      [id]: { seenAt: l[id]?.seenAt ?? event.lastSeenAt, looking: true, gone: false },
+    }));
+    setTimeout(() => {
+      setLooks((l) => ({ ...l, [id]: { seenAt: nowAt(), looking: false, gone: goneScenario } }));
+    }, READ_DELAY_MS + 300);
+  }, [event, goneScenario, nowAt]);
+
   const options = useMemo(
-    () => (event && check ? optionsFor(event, check) : null),
-    [check, event],
+    () => (event && check ? optionsFor(event, check, presence) : null),
+    [check, event, presence],
   );
 
   // Say so when the evidence changes under the operator, rather than letting
@@ -288,6 +333,7 @@ export function ConsoleProvider({
       reason: RejectReason | undefined,
       at: string,
       againstReason?: string,
+      seenAt?: string,
     ) => {
       settleStrip();
       lastCommit.current = Date.now();
@@ -303,6 +349,7 @@ export function ConsoleProvider({
         at,
         verification: chk.verification,
         againstReason,
+        seenAt,
       };
       const entry = entryFor(outcome);
       const reversibility = reversibilityOf(outcome);
@@ -358,16 +405,26 @@ export function ConsoleProvider({
         setReads((r) => ({ ...r, [event.id]: { lookup, retrievedAt: at } }));
       }
       // A reject does not lean on the schedule, so only actions are guarded.
-      const guard = action ? checkAtCommit(action, check.verification, fresh) : { ok: true };
+      const seen = presenceAt(event, at);
+      const guard = action ? checkAtCommit(action, check.verification, fresh, seen) : { ok: true };
       if (!guard.ok) {
         setNotice(guard.message ?? "Nothing was done. The evidence changed.");
         lastCommit.current = Date.now();
         return guard;
       }
-      record(event, { ...check, verification: fresh }, decision, action, reason, at, againstReason);
+      record(
+        event,
+        { ...check, verification: fresh },
+        decision,
+        action,
+        reason,
+        at,
+        againstReason,
+        seen.seenAt,
+      );
       return guard;
     },
-    [check, event, nowAt, record, scenario, schedule],
+    [check, event, nowAt, presenceAt, record, scenario, schedule],
   );
 
   /** Separate from rejecting: the proposal stays open and the camera keeps watching. */
@@ -504,9 +561,13 @@ export function ConsoleProvider({
       timers.current = {};
       setReads({});
       setScenario(sc);
-      realStart.current = Date.now();
+      // Time-based demonstrations run at once; everything else waits for
+      // the visitor's first interaction.
+      realStart.current = name === "exception-expiring" || request.at ? Date.now() : 0;
       setClockStart(start);
       setNow(start);
+      setLooks({});
+      setGoneScenario(request.presence === "gone");
       setCommitted([]);
       setHeld(null);
       setRequeued({});
@@ -548,10 +609,11 @@ export function ConsoleProvider({
         const lookup = readSchedule(schedule, ev.plate, ev.zone, sc);
         const v = verify(ev, lookup, start, start);
         const chk = crossCheck(ev, v, seed);
-        const opts = optionsFor(ev, chk);
+        const opts = optionsFor(ev, chk, presenceOf(ev, ev.lastSeenAt, start));
         setReads({ [ev.id]: { lookup, retrievedAt: start } });
         const pick = (id: string) => opts.shown.find((o) => o.action.id === id)!.action;
-        if (name === "acted-final") record(ev, chk, "approve", pick("tow"), undefined, start);
+        if (name === "acted-final")
+          record(ev, chk, "approve", pick("tow"), undefined, start, undefined, ev.lastSeenAt);
         if (name === "acted-reversible") record(ev, chk, "override", pick("hold"), undefined, start);
         if (name === "acted-correctable") record(ev, chk, "override", pick("radio"), undefined, start);
         setFocusRequest(0);
@@ -615,6 +677,8 @@ export function ConsoleProvider({
     event,
     check,
     options,
+    presence,
+    lookAgain,
     held,
     waiting: queue.length - cursor - (held ? 1 : 0),
     requeued: event ? requeued[event.id] : undefined,

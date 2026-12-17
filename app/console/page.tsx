@@ -29,6 +29,7 @@ export default async function Page({
     event: one("event"),
     schedule: isScenario(schedule) ? schedule : undefined,
     at: one("at"),
+    presence: one("presence") === "gone" ? ("gone" as const) : undefined,
   };
 
   return <Triage reasoningFailed={reasoningFailed} request={request} />;

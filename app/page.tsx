@@ -49,15 +49,13 @@ export default function Page() {
           </a>
         </div>
 
-        <h1 className="mt-9 text-[32px] leading-[1.1] font-medium tracking-[-0.02em] text-text">
-          Agent Action
+        <p className="mt-9 text-[14px] text-muted">Agent Action</p>
+        <h1 className="mt-2 text-[36px] leading-[1.1] font-medium tracking-[-0.02em] text-text">
+          Would you approve this?
         </h1>
-        <p className="mt-2 text-[18px] leading-snug text-dim">
-          Human oversight for autonomous operations
-        </p>
-        <p className="mt-5 text-[16px] leading-relaxed text-dim">
-          An AI agent monitors camera events and recommends what to do. The operator
-          reviews the evidence, understands the consequences and makes the final decision.
+        <p className="mt-4 text-[17px] leading-relaxed text-dim">
+          An AI agent wants to tow a trailer from a loading zone. It has been stationary for
+          six minutes; the site allows five. You have the final say.
         </p>
 
         <p className="mt-5 rounded-[6px] border border-line bg-surface px-4 py-3 text-[13px] leading-relaxed text-muted">
@@ -71,7 +69,7 @@ export default function Page() {
             href="/console?event=evt-2291"
             className="rounded-[4px] bg-primary px-4 py-2.5 text-[14px] font-medium text-white hover:bg-primary-strong"
           >
-            Launch the prototype
+            Review the evidence
           </Link>
           <Link
             href="/states"
@@ -80,24 +78,6 @@ export default function Page() {
             Explore the decision model
           </Link>
         </div>
-
-        <Section title="The problem">
-          <p>
-            A camera at a distribution depot sees a trailer waiting in Loading Zone C. It
-            has been there six minutes. The site rule is that a vehicle left there for more
-            than five minutes is towed, unless the dock office has scheduled a delivery, so
-            the agent recommends a tow.
-          </p>
-          <p>
-            At 13:50 the dock office booked that trailer into its dock schedule as a
-            scheduled delivery, exception D-4471, valid until 14:30.
-          </p>
-          <p>
-            The agent cannot know this. It watches cameras; the booking lives in the dock
-            schedule, a separate system it has no access to. It is not malfunctioning and it is not uncertain. It is
-            confidently wrong, which is the harder case to design for.
-          </p>
-        </Section>
 
         <Section title="Why ordinary approval workflows fail">
           <p>
@@ -113,26 +93,11 @@ export default function Page() {
           </p>
         </Section>
 
-        <Section title="How Agent Action works">
-          <ol className="space-y-3">
-            <Step n="1">The camera agent detects an operational event.</Step>
-            <Step n="2">The agent recommends an action and explains its reasoning.</Step>
-            <Step n="3">The console reads the dock schedule, which the agent cannot access, at the moment of the decision.</Step>
-            <Step n="4">The operator approves, overrides or rejects.</Step>
-          </ol>
-          <p className="pt-1">
-            When the console finds a conflict, it lowers its confidence in the
-            agent&rsquo;s recommended action while leaving the detection alone. The camera
-            was right about what it saw. It was wrong about what to do.
-          </p>
-        </Section>
-
         <Section title="Design principles">
           <ul className="space-y-3">
             <Bullet title="Disagreeing must cost less than agreeing">
-              Alternatives are one keystroke away. A final action never runs from a single
-              key: it needs a press and hold, and against the dock schedule it needs a reason
-              and the plate typed out.
+              Choosing a different action is one keystroke. An action that cannot be undone
+              never runs from a single key.
             </Bullet>
             <Bullet title="State the consequence before the commit">
               Every action says whether it can be undone, corrected, or neither — before
@@ -214,17 +179,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       </h2>
       <div className="mt-3 space-y-3 text-[15px] leading-relaxed text-dim">{children}</div>
     </section>
-  );
-}
-
-function Step({ n, children }: { n: string; children: React.ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border border-line-strong font-mono text-[11px] text-muted">
-        {n}
-      </span>
-      <span>{children}</span>
-    </li>
   );
 }
 

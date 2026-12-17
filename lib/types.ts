@@ -76,6 +76,11 @@ export interface Action {
   /** What happens at execution time, for the sentence "Team B arrives". */
   executes?: string;
   /**
+   * Acts on the vehicle itself, so it needs a recent camera view showing the
+   * vehicle is still there. A booking ending does not prove that.
+   */
+  needsPresence?: boolean;
+  /**
    * Only offered while an external record is valid. "Hold until the
    * exception ends" means nothing once it has ended.
    */
@@ -113,6 +118,8 @@ export interface TriageEvent {
   zone: string;
   /** Detection time: when the agent saw it. Not when anyone decided. */
   recordedAt: string;
+  /** The camera's latest frame still showing the subject. Tracking time, not detection time. */
+  lastSeenAt: string;
   plate: string;
   policy: SitePolicy;
   frame: Frame;
@@ -197,6 +204,18 @@ export interface Verification {
   summary: string;
 }
 
+/**
+ * Is the subject still there? Separate from the schedule finding: a booking
+ * ending says the vehicle may no longer stay, not that it is still there.
+ */
+export interface Presence {
+  status: "present" | "stale" | "gone" | "looking";
+  /** The camera frame this is based on. */
+  seenAt: string;
+  ageSeconds: number;
+  summary: string;
+}
+
 /** The console's verdict on the agent's proposal. Derived, never authored. */
 export interface CrossCheck {
   verification: Verification;
@@ -247,6 +266,10 @@ export interface TrailEntry {
   };
   /** Present when the operator acted against verified or missing evidence. */
   againstEvidence?: { reason: string };
+  /** The booking the operator's choice followed, recorded automatically. */
+  honours?: { recordId: string; retrievedAt?: string };
+  /** The camera frame a vehicle action relied on. */
+  seenAt?: string;
   reversed?: boolean;
   took?: { id: string; label: string; reversibility: Reversibility };
   rejectedFor?: { id: string; label: string };

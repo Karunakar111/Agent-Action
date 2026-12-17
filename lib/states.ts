@@ -53,7 +53,7 @@ export const STATE_GROUPS: StateGroup[] = [
       {
         name: "Booking ends during review",
         description:
-          "The session clock starts at 14:29:40. Twenty seconds in, the booking ends: the case says so, the hold option is withdrawn and any open decision step closes.",
+          "The session clock starts at 14:29:40. Twenty seconds in, the booking ends: the case says so, the hold option is withdrawn and any open decision step closes. The camera's view is now over 90 seconds old, so a tow first needs a fresh look.",
         href: "/console?state=exception-expiring",
         note: "Live: the change happens 20 seconds after loading.",
       },
@@ -67,6 +67,12 @@ export const STATE_GROUPS: StateGroup[] = [
         name: "No booking",
         description: "Nothing in the dock schedule. The agent's recommendation stands.",
         href: "/console?state=exception-missing",
+      },
+      {
+        name: "Booking ended, trailer has left",
+        description:
+          "The booking ended at 14:20, so the rule applies again. Open the tow and ask the camera to look again: it reports the trailer has gone, and the tow is withdrawn. A booking ending is not proof the vehicle is still there.",
+        href: "/console?state=exception-expired&presence=gone",
       },
       {
         name: "Dock schedule unavailable",

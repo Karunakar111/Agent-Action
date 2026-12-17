@@ -31,7 +31,8 @@
       "consequence": "Team B removes the trailer and the haulier is billed.",
       "outcome": "Team B was dispatched to Loading Zone C. The haulier will be billed.",
       "executesAfterMinutes": 6,
-      "executes": "Team B arrives and removes the trailer"
+      "executes": "Team B arrives and removes the trailer",
+      "needsPresence": true
     },
     "alternatives": [
       {
@@ -112,7 +113,8 @@
       "correctionCost": "The request is withdrawn. The engineer may already have seen it.",
       "outcome": "A check of Dock camera 3 was requested. It kept watching.",
       "key": ""
-    }
+    },
+    "lastSeenAt": "2026-08-04T14:25:40Z"
   },
   {
     "id": "evt-2292",
@@ -196,7 +198,8 @@
       "correctionCost": "The request is withdrawn. The engineer may already have seen it.",
       "outcome": "A check of Gate camera 1 was requested. It kept watching.",
       "key": ""
-    }
+    },
+    "lastSeenAt": "2026-08-04T14:25:50Z"
   },
   {
     "id": "evt-2293",
@@ -285,6 +288,7 @@
       "correctionCost": "The request is withdrawn. The engineer may already have seen it.",
       "outcome": "A check of Dock camera 5 was requested. It kept watching.",
       "key": ""
-    }
+    },
+    "lastSeenAt": "2026-08-04T14:25:55Z"
   }
 ]

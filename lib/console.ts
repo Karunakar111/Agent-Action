@@ -5,6 +5,7 @@ import type {
   ConfidenceBand,
   CrossCheck,
   Lookup,
+  Presence,
   ScheduleRecord,
   TrailEntry,
   TriageEvent,
@@ -110,6 +111,52 @@ export function verify(
 }
 
 /* ------------------------------------------------------------------ */
+/* Presence: is the subject still in front of the camera?               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * How recent the camera's view of a vehicle must be before an action on the
+ * vehicle itself (a tow) can run. Long enough to read a case, short enough
+ * that a trailer cannot drive away unnoticed.
+ */
+export const OBSERVATION_FRESH_SECONDS = 90;
+
+export function presenceOf(
+  event: TriageEvent,
+  seenAt: string,
+  now: string,
+  opts: { gone?: boolean; looking?: boolean } = {},
+): Presence {
+  const ageSeconds = Math.max(0, Math.floor((ms(now) - ms(seenAt)) / 1000));
+  const what = event.plate === "—" ? "the person" : event.plate;
+  if (opts.looking) {
+    return { status: "looking", seenAt, ageSeconds, summary: `Asking ${event.camera} for a fresh view.` };
+  }
+  if (opts.gone) {
+    return {
+      status: "gone",
+      seenAt,
+      ageSeconds,
+      summary: `${event.camera} no longer sees ${what}. It was last seen at ${formatClock(seenAt)}.`,
+    };
+  }
+  if (ageSeconds > OBSERVATION_FRESH_SECONDS) {
+    return {
+      status: "stale",
+      seenAt,
+      ageSeconds,
+      summary: `The camera last showed ${what} at ${formatClock(seenAt)}, more than ${OBSERVATION_FRESH_SECONDS} seconds ago. It may have moved.`,
+    };
+  }
+  return {
+    status: "present",
+    seenAt,
+    ageSeconds,
+    summary: `The camera still shows ${what}, as of ${formatClock(seenAt)}.`,
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Cross-check: what the verification does to the agent's confidence   */
 /* ------------------------------------------------------------------ */
 
@@ -185,8 +232,10 @@ export function crossCheck(
  * - `reason-and-type`: a final action against conflicting or unchecked
  *   evidence. A reason, and the plate typed out.
  * - `wait`: a final action while the schedule is still being read.
+ * - `observe`: an action on the vehicle while the camera's view of it is
+ *   too old. A fresh view comes first.
  */
-export type Friction = "direct" | "reason" | "hold" | "reason-and-type" | "wait";
+export type Friction = "direct" | "reason" | "hold" | "reason-and-type" | "wait" | "observe";
 
 export interface OptionView {
   action: Action;
@@ -229,13 +278,21 @@ export function resolveAction(action: Action, record: ScheduleRecord | null): Ac
   };
 }
 
-export function optionsFor(event: TriageEvent, check: CrossCheck): Options {
+export function optionsFor(
+  event: TriageEvent,
+  check: CrossCheck,
+  presence: Presence | null = null,
+): Options {
   const v = check.verification;
   const recordValid = v.status === "conflict";
   const all = [event.proposal, ...event.alternatives].map((a) => resolveAction(a, v.record));
 
   const withheld: Options["withheld"] = [];
   const kept = all.filter((a) => {
+    if (a.needsPresence && presence?.status === "gone") {
+      withheld.push({ action: a, reason: `Not offered: ${presence.summary}` });
+      return false;
+    }
     if (a.availableWhen === "record-valid" && !recordValid) {
       withheld.push({ action: a, reason: withheldReason(v.status, v.record) });
       return false;
@@ -269,7 +326,10 @@ export function optionsFor(event: TriageEvent, check: CrossCheck): Options {
     isProposal: isProposal(action),
     againstRecord: against(action),
     matchesRecord: matches(action),
-    friction: frictionFor(action, v.status, against(action)),
+    friction:
+      action.needsPresence && presence && presence.status !== "present"
+        ? ("observe" as Friction)
+        : frictionFor(action, v.status, against(action)),
   }));
 
   const proposal = shown.find((o) => o.isProposal);
@@ -334,7 +394,14 @@ export function checkAtCommit(
   action: Action,
   shown: Verification,
   fresh: Verification,
+  presence: Presence | null = null,
 ): CommitCheck {
+  if (action.needsPresence && presence && presence.status !== "present") {
+    return {
+      ok: false,
+      message: `Nothing was dispatched. ${presence.summary} Ask the camera to look again first.`,
+    };
+  }
   if (fresh.status === "checking") {
     return { ok: false, message: "The dock schedule is still being read. Try again in a moment." };
   }

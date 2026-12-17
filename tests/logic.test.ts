@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { crossCheck, checkAtCommit, optionsFor, verify } from "../lib/console";
+import { OBSERVATION_FRESH_SECONDS, crossCheck, checkAtCommit, optionsFor, presenceOf, verify } from "../lib/console";
 import { readSchedule } from "../lib/schedule";
 import type { ScheduleScenario } from "../lib/schedule";
 import { prioritise } from "../lib/priority";
@@ -222,4 +222,56 @@ test("camera checks are separate from rejecting", () => {
 test("vocabulary: no alert, notification, confirm, or percentages in the fixtures", () => {
   const text = readFileSync(new URL("../data/events.json", import.meta.url), "utf8");
   assert.doesNotMatch(text, /\balert|notification|confirm|\d+%|fire lane|permit\b/i);
+});
+
+/* ---- camera presence (phase 3 logic fix) ---- */
+
+test("an expired booking alone does not allow a tow: the camera view must be recent", () => {
+  const now = T("14:30:30"); // booking ended at 14:30; last frame 14:25:40
+  const { check } = at(zone, now);
+  assert.equal(check.verification.status, "expired");
+  const stale = presenceOf(zone, zone.lastSeenAt, now);
+  assert.equal(stale.status, "stale");
+  const options = optionsFor(zone, check, stale);
+  assert.equal(friction(options, "tow"), "observe", "a fresh look comes before any tow step");
+  const tow = options.shown.find((s) => s.action.id === "tow")!.action;
+  assert.equal(checkAtCommit(tow, check.verification, check.verification, stale).ok, false);
+
+  const fresh = presenceOf(zone, T("14:30:25"), now);
+  assert.equal(fresh.status, "present");
+  assert.equal(friction(optionsFor(zone, check, fresh), "tow"), "hold");
+  assert.equal(checkAtCommit(tow, check.verification, check.verification, fresh).ok, true);
+});
+
+test("the freshness window is exact", () => {
+  const seen = T("14:26:00");
+  assert.equal(presenceOf(zone, seen, T("14:27:30")).status, "present");
+  assert.equal(presenceOf(zone, seen, T("14:27:31")).status, "stale");
+  assert.equal(OBSERVATION_FRESH_SECONDS, 90);
+});
+
+test("a vehicle that has gone cannot be towed, and non-vehicle actions are unaffected", () => {
+  const now = T("14:26:00");
+  const { check } = at(zone, now, "missing");
+  const gone = presenceOf(zone, zone.lastSeenAt, now, { gone: true });
+  const options = optionsFor(zone, check, gone);
+  assert.ok(!options.shown.some((s) => s.action.id === "tow"));
+  assert.match(options.withheld.find((w) => w.action.id === "tow")!.reason, /no longer sees/);
+  assert.equal(friction(options, "radio"), "direct");
+});
+
+test("honouring a booking records it as the supporting evidence, with no reason asked", () => {
+  const { v, check, options } = at(zone, T("14:26:31"), "valid", T("14:26:04"));
+  const hold = options.shown.find((s) => s.action.id === "hold")!;
+  assert.equal(hold.friction, "direct");
+  const entry = entryFor({
+    event: zone,
+    decision: "override",
+    action: hold.action,
+    band: check.actionBand,
+    at: T("14:26:31"),
+    verification: v,
+  });
+  assert.equal(entry.honours?.recordId, "D-4471");
+  assert.match(sentenceOf(entry), /follows booking D-4471/);
 });
