@@ -1,0 +1,180 @@
+1
+00:00:00,500 --> 00:00:02,160
+What if an AI correctly
+
+2
+00:00:02,180 --> 00:00:03,680
+spots a problem...
+
+3
+00:00:03,700 --> 00:00:06,060
+but recommends the wrong action?
+
+4
+00:00:06,360 --> 00:00:07,220
+That's the challenge
+
+5
+00:00:07,240 --> 00:00:09,380
+I explored in Agent Action,
+
+6
+00:00:09,400 --> 00:00:11,140
+a self-initiated prototype
+
+7
+00:00:11,160 --> 00:00:13,440
+I designed and built.
+
+8
+00:00:13,740 --> 00:00:15,320
+A camera spots a trailer
+
+9
+00:00:15,340 --> 00:00:16,760
+blocking a fire lane,
+
+10
+00:00:16,780 --> 00:00:19,540
+so the AI suggests a tow.
+
+11
+00:00:19,940 --> 00:00:21,200
+But another operator
+
+12
+00:00:21,220 --> 00:00:22,960
+already gave it a permit.
+
+13
+00:00:22,980 --> 00:00:25,100
+The AI couldn't see that.
+
+14
+00:00:25,320 --> 00:00:26,820
+It wasn't broken.
+
+15
+00:00:26,840 --> 00:00:28,860
+It was right about what it saw,
+
+16
+00:00:28,880 --> 00:00:31,040
+but wrong about what to do.
+
+17
+00:00:31,440 --> 00:00:33,380
+That's why I separated detection
+
+18
+00:00:33,400 --> 00:00:36,030
+confidence from decision confidence.
+
+19
+00:00:36,530 --> 00:00:38,750
+I also suspected that when agreeing
+
+20
+00:00:38,770 --> 00:00:40,590
+is easier than disagreeing,
+
+21
+00:00:40,610 --> 00:00:42,410
+people just agree.
+
+22
+00:00:42,810 --> 00:00:45,010
+So, three principles.
+
+23
+00:00:45,110 --> 00:00:47,460
+Make uncertainty visible:
+
+24
+00:00:47,480 --> 00:00:49,180
+when the AI might be wrong,
+
+25
+00:00:49,200 --> 00:00:51,200
+the screen looks different.
+
+26
+00:00:51,700 --> 00:00:53,760
+Make disagreement easy:
+
+27
+00:00:53,780 --> 00:00:56,730
+choosing something else takes one key.
+
+28
+00:00:57,230 --> 00:00:59,050
+Design for consequences:
+
+29
+00:00:59,070 --> 00:01:02,170
+every action says if it can be undone.
+
+30
+00:01:02,770 --> 00:01:04,350
+In my own design review,
+
+31
+00:01:04,370 --> 00:01:06,270
+I found two quick key presses
+
+32
+00:01:06,290 --> 00:01:08,630
+could approve a tow by accident.
+
+33
+00:01:08,650 --> 00:01:11,370
+Now, the permit opens first.
+
+34
+00:01:11,590 --> 00:01:12,690
+Same trailer,
+
+35
+00:01:12,710 --> 00:01:14,250
+now in the working prototype
+
+36
+00:01:14,270 --> 00:01:16,270
+I built with Claude Code.
+
+37
+00:01:17,470 --> 00:01:19,090
+The system finds the permit
+
+38
+00:01:19,110 --> 00:01:21,070
+and asks for review.
+
+39
+00:01:22,870 --> 00:01:24,590
+The operator lets it stay,
+
+40
+00:01:24,610 --> 00:01:27,570
+and still has eight seconds to undo.
+
+41
+00:01:29,510 --> 00:01:32,510
+It's not yet tested with real operators.
+
+42
+00:01:33,010 --> 00:01:34,830
+Designing intelligent systems
+
+43
+00:01:34,850 --> 00:01:37,610
+isn't just about what AI can do.
+
+44
+00:01:37,810 --> 00:01:39,150
+It's also about knowing
+
+45
+00:01:39,170 --> 00:01:41,830
+when humans need to take control.
+
