@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { OBSERVATION_FRESH_SECONDS, crossCheck, checkAtCommit, optionsFor, presenceOf, verify } from "../lib/console";
 import { readSchedule } from "../lib/schedule";
 import type { ScheduleScenario } from "../lib/schedule";
@@ -344,6 +344,20 @@ test("every case has a camera frame slot whose time matches the case's latest fr
     const b = f.box;
     assert.ok(b.left >= 0 && b.top >= 0 && b.left + b.width <= 100 && b.top + b.height <= 100, `${ev.id} box inside the image`);
   }
+});
+
+test("camera frames: all three supplied, simulated, 16:9, files present, subjects named", () => {
+  const slots = load("evidence.json").frames as Record<string, { src: string | null; width: number; height: number; simulated: boolean; label?: string; anchor: { x: number; y: number }; box: { left: number; top: number; width: number } }>;
+  for (const [id, f] of Object.entries(slots)) {
+    assert.ok(f.src, `${id} has an image`);
+    assert.equal(f.simulated, true, `${id} stays labelled simulated`);
+    assert.equal(f.width * 9, f.height * 16, `${id} is 16:9`);
+    assert.ok(existsSync(new URL(`../public${f.src}`, import.meta.url)), `${id} image file exists`);
+    assert.ok(f.anchor.x >= f.box.left && f.anchor.x <= f.box.left + f.box.width, `${id} anchor over its box`);
+  }
+  assert.equal(slots["evt-2291"].label, undefined, "the trailer is named by plate");
+  assert.ok(slots["evt-2292"].label && !/trailer/i.test(slots["evt-2292"].label), "the van is not called a trailer");
+  assert.ok(slots["evt-2293"].label && !/stopped/i.test(slots["evt-2293"].label), "a walking person is not 'stopped'");
 });
 
 /* ---- the bay 4 warning ---- */

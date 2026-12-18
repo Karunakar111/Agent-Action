@@ -187,6 +187,10 @@ export interface EvidenceFrame {
   box: { left: number; top: number; width: number; height: number };
   /** Where the booking annotation attaches, in percent of the image. */
   anchor: { x: number; y: number };
+  /** The painted zone outline in the image, in percent. Data only; not drawn. */
+  zone?: [number, number][];
+  /** Names the subject in the box. Without it a trailer is named by plate. */
+  label?: string;
 }
 
 /** One read of the dock schedule by the console. */

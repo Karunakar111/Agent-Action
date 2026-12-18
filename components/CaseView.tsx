@@ -105,7 +105,11 @@ export function CaseView({
             {frameFor(event.id) ? (
               <CameraFrame
                 eventId={event.id}
-                boxLabel={`${event.plate === "—" ? "Subject" : `Trailer ${event.plate}`}, stopped ${formatClock(event.arrivedAt)}`}
+                boxLabel={
+                  frameFor(event.id)?.label
+                    ? `${frameFor(event.id)!.label}, since ${formatClock(event.arrivedAt)}`
+                    : `Trailer ${event.plate}, stopped ${formatClock(event.arrivedAt)}`
+                }
                 annotation={
                   check.verification.status === "conflict" && check.verification.record
                     ? {

@@ -50,7 +50,9 @@ export function CameraFrame({
           style={{ left: `${b.left}%`, top: `${b.top}%`, width: `${b.width}%`, height: `${b.height}%` }}
         >
           {boxLabel && (
-            <span className="absolute bottom-0 left-0 bg-[#E2B13C] px-1.5 py-0.5 text-[12px] leading-[1.25] font-medium whitespace-nowrap text-[#1b1606]">
+            // Under the box, centred on the subject, so it never covers what
+            // the camera saw. It wraps rather than run off a narrow frame.
+            <span className="absolute top-full left-1/2 mt-[3px] w-max max-w-[88cqw] -translate-x-1/2 bg-[#E2B13C] px-1.5 py-0.5 text-center text-[12px] leading-[1.25] font-medium text-[#1b1606]">
               {boxLabel}
             </span>
           )}

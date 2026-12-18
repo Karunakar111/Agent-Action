@@ -170,10 +170,11 @@ npm run typecheck
 ## Scope
 
 A portfolio piece, not a product. Demo data is static JSON in `/data`; there is
-no database, no camera integration and no real dock schedule integration. The
-loading zone frame is simulated (`scripts/render-cctv.py`); replace it by
-editing `data/evidence.json` (image, frame time, subject box, annotation
-anchor). The other stills are drawn in `components/CameraStill.tsx`. `/api/triage` is stubbed.
-Auth, settings, onboarding and mobile layouts are out of scope. Built for
-1440×900. The operator is hardcoded and the session lives in memory, so a
-reload resets it.
+no database, no camera integration and no real dock schedule integration. All
+three camera frames are simulated images, labelled as such on screen. Each is
+set in `data/evidence.json` (image, frame time, subject box, annotation
+anchor, label); see `docs/camera-frames.md`. `components/CameraStill.tsx` is
+the drawn fallback for a case without an image. `/api/triage` is stubbed.
+Auth, settings and onboarding are out of scope. Built for 1440×900 and
+checked at 1366×768 and 390×844. The operator is hardcoded. The session is
+kept in the browser tab, so it survives a reload; Restart simulation clears it.

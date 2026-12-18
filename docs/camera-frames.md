@@ -1,46 +1,43 @@
-# Camera frames: replacement brief
+# Camera frames
 
-The prototype shows one camera frame per case. All three are set up in
-`data/evidence.json`. Today only Dock camera 3 has an image, and it is a
-simulated render. The other two slots are empty, so the console draws its
-fallback still for them. Nothing else in the code needs to change to swap
-an image in.
+The prototype shows one camera frame per case. All three are set in
+`data/evidence.json`, and all three are simulated images, so `simulated`
+stays `true` and each frame is captioned "Simulated camera view".
 
-## What each frame should show
+| Case | Camera | Image | Frame time (on screen) | Subject |
+| --- | --- | --- | --- | --- |
+| `evt-2291` | DOCK-03 | `public/evidence/dock-03.webp` | 2026-08-04 14:25:40 | A trailer with its tractor unit, stationary inside the painted Loading Zone C markings. |
+| `evt-2292` | GATE-01 | `public/evidence/gate-01.webp` | 2026-08-04 14:25:50 | A white panel van stopped at the closed entry barrier. |
+| `evt-2293` | DOCK-05 | `public/evidence/dock-05.webp` | 2026-08-04 14:25:55 | A person in a high-visibility vest walking in the marked vehicle lane beside bay 4. |
 
-| Case | Camera | Frame time (on-screen) | Subject |
-| --- | --- | --- | --- |
-| `evt-2291` | DOCK-03 | 2026-08-04 14:25:40 | A trailer with its tractor unit, stationary inside the painted yellow Loading Zone C markings, beside trailers backed into dock bays. Doors shut, no one near it. |
-| `evt-2292` | GATE-01 | 2026-08-04 14:25:50 | A white panel van stopped at the closed entry barrier, nose to the barrier arm. |
-| `evt-2293` | DOCK-05 | 2026-08-04 14:25:55 | A person in a high-visibility vest walking in the marked vehicle lane beside bay 4. |
+## What each field does
 
-## Look, so the three match
+- `src`, `width`, `height`: the image, 16:9 at 1920 x 1080. It is shown
+  with its aspect ratio kept, cropped top and bottom to fit wider frames.
+  No grain, blur or filter is added.
+- `capturedAt`: the frame time. It must equal the case's `lastSeenAt` in
+  `data/events.json`; a unit test checks this.
+- `box`: the subject's bounds in percent of the image. Measured by eye at
+  full resolution against each image.
+- `anchor`: where the booking annotation's leader meets the box, in percent.
+  It is the top centre of the trailer's box. Only DOCK-03 shows an
+  annotation.
+- `zone`: the painted Loading Zone C outline in the image, in percent. Kept
+  as data only; the interface does not draw it, because the markings are in
+  the picture.
+- `label`: names the subject under the box, for example "Van R-2208-M at
+  the barrier". The console adds ", since" and the arrival time. Without a
+  label, the subject is named as a trailer by plate and stop time.
 
-- Photorealistic fixed CCTV view: high and angled down, slightly wide lens,
-  daylight, muted colour, mild compression. The same depot in all three:
-  grey concrete, yellow floor paint, dock doors.
-- 16:9, at least 1920 x 1080, JPEG or WebP.
-- No text burned in. The camera id, date and time are drawn by the
-  interface along the bottom edge, so leave the bottom 12% visually quiet.
-- Keep the top 25% clear of the subject. The booking annotation hangs there.
-- Keep the subject roughly in the middle 60% of the width. The frame is
-  cropped to a wider shape on desktop and must still show the subject.
-- No real company names, logos, readable plates or identifiable faces.
+While `src` is `null`, the console draws its fallback still for that case.
 
-## Swapping one in
+## Replacing an image
 
-1. Put the file in `public/evidence/`, for example `gate-01.jpg`.
-2. In `data/evidence.json`, under the case id, set `src` to
-   `/evidence/gate-01.jpg`, and `width` and `height` to the file's size.
-3. Set `simulated` to `false` only if it is a real camera frame. While it
-   is `true`, the frame is captioned "Simulated camera view".
-4. Measure the subject's bounds as `box` (`left`, `top`, `width`,
-   `height`) and the point where the annotation attaches as `anchor`
-   (`x`, `y`, usually the top centre of the box), all in percent of the
-   image. Update `alt` if the picture differs from the description above.
-5. Keep `capturedAt` equal to the case's `lastSeenAt` in
-   `data/events.json`, or change both. The timeline depends on it.
+1. Put the file in `public/evidence/` and point `src` at it.
+2. Keep 16:9 and set `width` and `height` to the file's size.
+3. Keep the subject in the middle 60% of the width and clear of the top 25%
+   (where the booking annotation hangs) and the bottom 12% (where the camera
+   id, time and caption sit). The label sits just under the box.
+4. Measure `box` and `anchor` again against the new image, and update `alt`.
+5. Keep `capturedAt` equal to the case's `lastSeenAt`, or change both.
 6. Check the case in the console at 1440 x 900, 1366 x 768 and 390 x 844.
-
-For DOCK-03, `scripts/render-cctv.py` rewrites `box`, `anchor` and `zone`
-for the simulated render only. A photo needs them measured by hand.
