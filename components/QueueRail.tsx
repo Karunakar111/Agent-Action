@@ -102,7 +102,7 @@ function Row({
             {event.plate === "—" ? event.zone : event.plate}
           </span>
           <span className="shrink-0 font-mono text-[11px] text-muted">
-            {done ? "Done" : waitingFor(event.recordedAt, now)}
+            {done ? "Done" : `Waiting ${waitingFor(event.recordedAt, now)}`}
           </span>
         </span>
 

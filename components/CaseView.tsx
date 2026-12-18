@@ -8,6 +8,7 @@ import { useCaseControls } from "./useCaseControls";
 import { BAND_WORDS, CaseStatusChip } from "./StatusChip";
 import { CameraFrame } from "./story/CameraFrame";
 import { frameFor } from "@/lib/evidence";
+import { observation, subjectLabel } from "@/lib/observation";
 import { formatClock, formatClockSeconds, formatDay, formatDuration } from "@/lib/time";
 import { sentenceOf } from "@/lib/trail";
 import type { CrossCheck, TriageEvent, Verification } from "@/lib/types";
@@ -105,11 +106,7 @@ export function CaseView({
             {frameFor(event.id) ? (
               <CameraFrame
                 eventId={event.id}
-                boxLabel={
-                  frameFor(event.id)?.label
-                    ? `${frameFor(event.id)!.label}, since ${formatClock(event.arrivedAt)}`
-                    : `Trailer ${event.plate}, stopped ${formatClock(event.arrivedAt)}`
-                }
+                boxLabel={subjectLabel(event, frameFor(event.id)?.label)}
                 annotation={
                   check.verification.status === "conflict" && check.verification.record
                     ? {
@@ -133,7 +130,7 @@ export function CaseView({
             <div className="px-5 py-3">
               <p className="text-[14px] leading-snug">
                 <span className="text-[12.5px] text-muted">Observed </span>
-                <span className="font-medium">{event.detection.summary}.</span>{" "}
+                <span className="font-medium">{observation(event)}.</span>{" "}
                 <span className="text-dim">
                   {BAND_WORDS[event.detection.band]} confidence in what it saw.
                 </span>

@@ -26,7 +26,7 @@ stays `true` and each frame is captioned "Simulated camera view".
   as data only; the interface does not draw it, because the markings are in
   the picture.
 - `label`: names the subject under the box, for example "Van R-2208-M at
-  the barrier". The console adds ", since" and the arrival time. Without a
+  the barrier". The console adds "since" and the arrival time. Without a
   label, the subject is named as a trailer by plate and stop time.
 
 While `src` is `null`, the console draws its fallback still for that case.

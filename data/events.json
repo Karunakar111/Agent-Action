@@ -19,9 +19,9 @@
       }
     },
     "detection": {
-      "summary": "Trailer stationary in Loading Zone C, 6 min",
+      "summary": "Trailer stationary in Loading Zone C",
       "band": "clear",
-      "note": "There is a trailer, it has not moved for 6 minutes, and it is inside the zone markings."
+      "note": "There is a trailer inside the zone markings. By 14:25 it had not moved for 6 minutes."
     },
     "agentAction": {
       "band": "clear"
@@ -97,9 +97,9 @@
     ],
     "reasoning": [
       "The trailer is inside the Loading Zone C markings, not backed into a bay.",
-      "It has not moved for 6 minutes. The site rule allows 5.",
-      "No one has approached the trailer in that time.",
-      "The rear doors are shut, so it does not look like it is being unloaded."
+      "By 14:25 it had not moved for 6 minutes. The site rule allows 5.",
+      "No one approached the trailer in that time.",
+      "The rear doors are shut, so it did not look like it was being unloaded."
     ],
     "frame": {
       "scene": "dock",
@@ -137,9 +137,9 @@
       }
     },
     "detection": {
-      "summary": "Van at the barrier, 2 min",
+      "summary": "Van at the barrier",
       "band": "clear",
-      "note": "There is a van, it is at the barrier, and it has not moved."
+      "note": "There is a van at the closed barrier. By 14:19 it had not moved for 2 minutes."
     },
     "agentAction": {
       "band": "clear"
@@ -185,8 +185,9 @@
       }
     ],
     "reasoning": [
-      "It has stopped at the barrier and the driver has not used the intercom.",
-      "It has been there for 2 minutes. The barrier stays down for unbooked arrivals."
+      "It has stopped at the closed barrier, nose to the arm.",
+      "By 14:19 it had been there for 2 minutes. The barrier stays down for unbooked arrivals.",
+      "The camera cannot tell whether the driver has used the intercom."
     ],
     "frame": {
       "scene": "gate",
@@ -220,9 +221,9 @@
       "risk": "safety"
     },
     "detection": {
-      "summary": "Someone on foot in the vehicle lane of bay 4, 40 s",
-      "band": "check",
-      "note": "The shape is upright and moving, but the high-vis is not readable."
+      "summary": "Someone on foot in the vehicle lane of bay 4",
+      "band": "clear",
+      "note": "A person is walking in the vehicle lane. A high-visibility vest is visible. The camera cannot establish the person’s role or clearance."
     },
     "agentAction": {
       "band": "check"
@@ -231,8 +232,8 @@
       "id": "tone",
       "label": "Sound the bay 4 warning tone",
       "reversibility": "correctable",
-      "consequence": "A tone plays in bay 4 at once. Nothing stops moving.",
-      "outcome": "The tone played in bay 4. Nothing stopped moving.",
+      "consequence": "A tone plays in bay 4 at once. No stop command is sent.",
+      "outcome": "The tone played in bay 4. No stop command was sent.",
       "correctingAction": "Sound the all-clear in bay 4",
       "correctionCost": "Offered once you have checked the lane is clear. The warning stays in the record.",
       "followUpCheck": "The bay 4 lane is clear"
@@ -268,19 +269,19 @@
         "key": "a"
       },
       {
-        "id": "shadow",
-        "label": "It is a shadow, not a person",
-        "consequence": "The frame is flagged for the detection review queue.",
+        "id": "left",
+        "label": "They have already left the lane",
+        "consequence": "Nothing is sounded. The proposal closes and the agent keeps watching.",
         "reversibility": "reversible",
-        "progressive": "Flagging the frame for detection review",
-        "outcome": "The frame was flagged for the detection review queue.",
+        "progressive": "Closing the proposal, nothing sounded",
+        "outcome": "Nothing was sounded. The agent kept watching.",
         "key": "b"
       }
     ],
     "reasoning": [
-      "The shape is upright and moving against the flow of the bay.",
-      "It is between the conveyor and the trailer, where vehicles reverse.",
-      "High-vis is not clearly visible, so this may be a marshal out of kit."
+      "A person is walking along the vehicle lane, towards the dock doors.",
+      "The lane runs between the conveyor and the trailer, where vehicles reverse.",
+      "A high-visibility vest is visible. The camera cannot establish the person’s role or clearance."
     ],
     "frame": {
       "scene": "bay",

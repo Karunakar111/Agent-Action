@@ -7,6 +7,7 @@ import type { ScheduleScenario } from "../lib/schedule";
 import { prioritise } from "../lib/priority";
 import { SITE } from "../lib/site";
 import { correctionFor, entryFor, reversedEntry, sentenceOf } from "../lib/trail";
+import { observation, subjectLabel } from "../lib/observation";
 import type { DockSchedule, TrailEntry, TriageEvent } from "../lib/types";
 
 const load = (f: string) => JSON.parse(readFileSync(new URL(`../data/${f}`, import.meta.url), "utf8"));
@@ -293,16 +294,34 @@ test("timeline: arrival, detection, recommendation and latest frame are in order
   }
 });
 
-test("timeline: durations in the agent's words match its recommendation time", () => {
+test("timeline: observations carry no running duration; every stated duration names its moment", () => {
   for (const e of events) {
-    const m = e.detection.summary.match(/(\d+) (min|s)$/);
-    assert.ok(m, `${e.id} summary ends with a duration`);
-    const stated = m![2] === "min" ? Number(m![1]) : Number(m![1]) / 60;
-    const measured = e.id === "evt-2291" ? mins(e.arrivedAt, e.recommendedAt) : mins(e.arrivedAt, e.recordedAt);
-    assert.equal(stated, measured, `${e.id}: "${e.detection.summary}"`);
+    assert.ok(!/\d+ (min|s)\b/.test(e.detection.summary), `${e.id}: the observation itself has no duration`);
+    // Each "By HH:MM ... N minutes" in the agent's words matches arrival to that moment.
+    for (const line of [...e.reasoning, e.detection.note]) {
+      const m = line.match(/By (\d\d:\d\d) .*?(\d+) minutes/);
+      if (!m) {
+        assert.ok(!/\d+ minutes/.test(line), `${e.id}: "${line}" states a duration without saying when`);
+        continue;
+      }
+      assert.equal(mins(e.arrivedAt, T(`${m[1]}:00`)), Number(m[2]), `${e.id}: "${line}"`);
+    }
   }
-  assert.equal(mins(zone.arrivedAt, zone.recommendedAt), 6, "six minutes when the agent recommended");
-  assert.ok(zone.reasoning.some((l) => l.includes("6 minutes")));
+  assert.equal(observation(zone), "Trailer stationary in Loading Zone C for 6 min, as of 14:25");
+  assert.equal(observation(gate), "Van at the barrier for 2 min, as of 14:19");
+  assert.equal(observation(bay), "Someone on foot in the vehicle lane of bay 4 for 45 s, as of 14:24");
+  assert.equal(subjectLabel(zone), "Trailer T-4471-K, stopped since 14:19");
+});
+
+test("bay 4: what the camera shows is not contradicted, and what it cannot know is said", () => {
+  const words = [bay.detection.note, ...bay.reasoning].join(" ");
+  assert.ok(!/not readable|not clearly visible|out of kit/i.test(words), "no claim that the vest cannot be seen");
+  assert.ok(bay.reasoning.includes("A high-visibility vest is visible. The camera cannot establish the person’s role or clearance."));
+  assert.equal(bay.detection.band, "clear", "the person is clearly seen");
+  assert.equal(bay.agentAction.band, "check", "the recommendation stays unsure: role and clearance are unknown");
+  assert.ok(!bay.rejectReasons.some((r) => /shadow/i.test(r.label)), "no option that says the person is a shadow");
+  assert.equal(bay.proposal.outcome, "The tone played in bay 4. No stop command was sent.");
+  assert.ok(!/intercom/.test(gate.detection.note) && gate.reasoning.some((l) => /cannot tell whether the driver has used the intercom/.test(l)));
 });
 
 test("timeline: the loading zone story is coherent at review time", () => {

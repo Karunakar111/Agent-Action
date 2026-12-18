@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { UndoCountdown, UNDO_SECONDS } from "../DecisionStrip";
 import { CameraFrame } from "./CameraFrame";
+import { subjectLabel } from "@/lib/observation";
 import { useGuided } from "./useGuided";
 import type { Guided } from "./useGuided";
 import type { OptionView } from "@/lib/console";
@@ -53,11 +54,16 @@ export function Story({ initial = "open" }: { initial?: "open" | "evidence" }) {
 
   return (
     <div className="story min-h-full">
-      <header className="mx-auto flex max-w-[1200px] items-baseline justify-between px-5 pt-3.5 text-[15px] sm:px-8 sm:pt-6">
-        <span className="font-medium">Agent Action</span>
-        <a href={AUTHOR.url} className="story-link">
-          {AUTHOR.name}
-        </a>
+      <header className="mx-auto flex max-w-[1200px] items-baseline justify-between gap-x-4 px-5 pt-3.5 text-[15px] sm:px-8 sm:pt-6">
+        <span className="shrink-0 font-medium">Agent Action</span>
+        <span className="flex flex-col items-end gap-y-1 text-[14px] whitespace-nowrap sm:flex-row sm:items-baseline sm:gap-x-6 sm:text-[15px]">
+          <Link href="/design" className="story-link text-[var(--ink-2)]">
+            Behind the design
+          </Link>
+          <a href={AUTHOR.url} className="story-link">
+            {AUTHOR.name}
+          </a>
+        </span>
       </header>
 
       <main className="mx-auto max-w-[1200px] pb-10 sm:px-8">
@@ -83,7 +89,7 @@ export function Story({ initial = "open" }: { initial?: "open" | "evidence" }) {
             <div className="lg:border-r lg:border-[var(--p-line)]">
               <CameraFrame
                 priority
-                boxLabel={`Trailer ${g.event.plate}, stopped ${formatClock(g.event.arrivedAt)}`}
+                boxLabel={subjectLabel(g.event)}
                 annotation={
                   g.step !== "open" && g.verification.record
                     ? {
@@ -294,7 +300,8 @@ function Evidence({ g, until }: { g: Guided; until: string | null }) {
         <summary>Why do they disagree?</summary>
         <div className="mt-1 space-y-2 text-[14px] leading-[1.55] text-[var(--p-ink-2)]">
           <p>
-            The camera agent only sees video. It saw a trailer stopped for six minutes and applied rule{" "}
+            The camera agent only sees video. By {formatClock(g.event.recommendedAt)} it had seen a trailer stopped
+            for six minutes, and applied rule{" "}
             {g.event.policy.id}: no waiting over five minutes in {g.event.zone}, unless the dock office has
             scheduled a delivery. It has no access to the dock schedule.
           </p>

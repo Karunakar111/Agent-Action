@@ -1073,6 +1073,7 @@ export function ConsoleProvider({
           check={openCorrections.get(strip.entry.id)?.check}
           checked={Boolean(openCorrections.get(strip.entry.id)?.checkedAt)}
           onCheck={() => confirmCheck(strip.entry.id)}
+          reviewEventId={openCorrections.get(strip.entry.id)?.check ? strip.entry.eventId : undefined}
         />
       ) : strip ? (
         <DecisionStrip
