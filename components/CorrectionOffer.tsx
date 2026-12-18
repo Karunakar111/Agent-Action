@@ -21,6 +21,9 @@ export function CorrectionOffer({
   onCorrect,
   onDismiss,
   shortcuts = true,
+  check,
+  checked = false,
+  onCheck,
 }: {
   entry: TrailEntry;
   where: string;
@@ -29,7 +32,12 @@ export function CorrectionOffer({
   onCorrect: () => void;
   onDismiss: () => void;
   shortcuts?: boolean;
+  /** A hazard the operator must see has passed before the follow-up is offered. */
+  check?: string;
+  checked?: boolean;
+  onCheck?: () => void;
 }) {
+  const waiting = Boolean(check) && !checked;
   return (
     <div className="shrink-0 border-b border-line bg-raised">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-2.5">
@@ -47,14 +55,25 @@ export function CorrectionOffer({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onCorrect}
-          className="rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
-        >
-          {correctingAction}
-          {shortcuts && <kbd className="ml-1 font-mono text-[11px] text-muted">r</kbd>}
-        </button>
+        {waiting ? (
+          <button
+            type="button"
+            onClick={onCheck}
+            className="rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
+          >
+            I have checked: {check!.charAt(0).toLowerCase()}
+            {check!.slice(1)}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onCorrect}
+            className="rounded-[4px] border border-line-strong bg-surface px-3 py-1.5 text-[13px] text-text hover:border-primary"
+          >
+            {correctingAction}
+            {shortcuts && <kbd className="ml-1 font-mono text-[11px] text-muted">r</kbd>}
+          </button>
+        )}
         <button
           type="button"
           onClick={onDismiss}

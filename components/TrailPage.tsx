@@ -9,7 +9,7 @@ import type { TrailFilter } from "@/lib/trail";
 
 export function TrailPage() {
   const router = useRouter();
-  const { entries, openCorrections, correct, shortcuts } = useConsole();
+  const { entries, openCorrections, correct, confirmCheck, shortcuts } = useConsole();
   /** Overrides first — they are the reason this page exists. */
   const [filter, setFilter] = useState<TrailFilter>("overrides");
 
@@ -52,6 +52,7 @@ export function TrailPage() {
         correctable={openCorrections}
         onFilter={setFilter}
         onCorrect={correct}
+        onCheck={confirmCheck}
       />
     </main>
   );

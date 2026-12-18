@@ -127,6 +127,7 @@ const ASSUMPTIONS: string[] = [
   "Why someone would go against a booking. I wrote three reasons. They are my guesses, not things operators told me.",
   "Whether pressing and holding, or typing the plate, slows people down at the right moment, or just trains them to push through.",
   "Whether ten seconds is long enough to notice a mistake and undo it.",
+  "Whether a person should approve a safety warning at all. In this prototype a person sends the bay 4 warning and it plays at once. Which warnings could sound on their own is for site safety experts to decide.",
   "When a camera frame is too old to act on. I chose 90 seconds.",
   "Whether seeing the console lower its confidence helps, or teaches people to doubt the agent when it is right.",
   "How a dock team orders its queue. Safety first, then time limits, then longest wait is my assumption.",

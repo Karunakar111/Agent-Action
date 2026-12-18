@@ -62,6 +62,12 @@ export interface Action {
   correctingAction?: string;
   /** What running the correcting action costs. Required alongside it. */
   correctionCost?: string;
+  /**
+   * What the operator must confirm before the correcting action is offered,
+   * for a follow-up that is only safe once a hazard has passed: an all-clear
+   * after a warning. PROTOTYPE ASSUMPTION, see docs/operational-assumptions.md.
+   */
+  followUpCheck?: string;
   /** What this does in the world and to the queue. A promise, future tense. */
   consequence: string;
   /** The same fact while it can still be called back. Reversible only. */
@@ -260,6 +266,11 @@ export interface TrailEntry {
   id: string;
   /** Decision time: when the operator committed. */
   at: string;
+  /**
+   * When it actually ran in the (simulated) world. The decision time for
+   * anything immediate; the end of the window for a reversible decision.
+   */
+  executedAt?: string;
   operator: string;
   plate: string;
   /** `report` is a camera check request: not a decision on a proposal. */

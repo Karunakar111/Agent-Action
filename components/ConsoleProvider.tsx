@@ -105,6 +105,8 @@ interface Console {
   ) => CommitCheck;
   reportCamera: () => void;
   correct: (entryId: string) => void;
+  /** Confirms a follow-up's check, such as a lane being clear. */
+  confirmCheck: (entryId: string) => void;
   next: () => void;
   applyState: (request: StateRequest) => void;
   /** True for a moment after any commit. Number keys wait it out. */
@@ -195,6 +197,10 @@ export function ConsoleProvider({
     () => iso(ms(clockStart) + (realStart.current ? Date.now() - realStart.current : 0)),
     [clockStart],
   );
+  const nowAtRef = useRef(nowAt);
+  useEffect(() => {
+    nowAtRef.current = nowAt;
+  }, [nowAt]);
   // Advanced every second, so a booking ending during review shows without a reload.
   const [now, setNow] = useState<string>(SITE.now);
   useEffect(() => {
@@ -232,6 +238,11 @@ export function ConsoleProvider({
     prioritise(events, SITE.now, deadlinesFor(events, schedule, "valid")).map((p) => p.event.id),
   );
   const [decided, setDecided] = useState<ReadonlySet<string>>(new Set());
+  // Read synchronously by `record`, so a double trigger cannot decide twice.
+  const decidedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    decidedRef.current = new Set(decided);
+  }, [decided]);
   const [selected, setSelected] = useState<string | null>(null);
   const [committed, setCommitted] = useState<TrailEntry[]>([]);
   const [strip, setStrip] = useState<Strip | null>(null);
@@ -362,8 +373,9 @@ export function ConsoleProvider({
   const resolveStrip = useCallback(() => {
     const current = stripRef.current;
     if (current?.kind !== "reversible") return;
-    commit(current.entry);
-    const settled: Strip = { kind: "committed", entry: current.entry, where: current.where };
+    const ran = { ...current.entry, executedAt: nowAtRef.current() };
+    commit(ran);
+    const settled: Strip = { kind: "committed", entry: ran, where: current.where };
     stripRef.current = settled;
     setStrip(settled);
   }, [commit]);
@@ -399,7 +411,7 @@ export function ConsoleProvider({
 
   const settleStrip = useCallback(() => {
     const current = stripRef.current;
-    if (current?.kind === "reversible") commit(current.entry);
+    if (current?.kind === "reversible") commit({ ...current.entry, executedAt: nowAtRef.current() });
     stripRef.current = null;
     setStrip(null);
   }, [commit]);
@@ -415,6 +427,9 @@ export function ConsoleProvider({
       againstReason?: string,
       seenAt?: string,
     ) => {
+      // One decision per case, even if two triggers land before a render.
+      if (decidedRef.current.has(ev.id)) return;
+      decidedRef.current.add(ev.id);
       settleStrip();
       lastCommit.current = Date.now();
       setNotice(null);
@@ -460,10 +475,12 @@ export function ConsoleProvider({
         return;
       }
 
+      // Correctable actions run now: no window, nothing to hover or wait on.
       const correcting = correctingActionOf(outcome)!;
       const cost = correctionCostOf(outcome) ?? "";
+      const check = decision === "reject" ? undefined : action?.followUpCheck;
       commit(entry);
-      setOpenCorrections((m) => new Map(m).set(entry.id, { action: correcting, cost }));
+      setOpenCorrections((m) => new Map(m).set(entry.id, { action: correcting, cost, check }));
       setStrip({
         kind: "correctable",
         entry,
@@ -548,6 +565,7 @@ export function ConsoleProvider({
     const undoneOn = strip.outcome.event;
     // The case is owed again, back in its place in the risk order. The
     // operator stays on the case they are reading.
+    decidedRef.current.delete(undoneOn.id);
     setDecided((d) => {
       const n = new Set(d);
       n.delete(undoneOn.id);
@@ -566,7 +584,10 @@ export function ConsoleProvider({
       const open = openCorrections.get(entryId);
       const original = committed.find((e) => e.id === entryId);
       if (!open || !original) return;
-      setCommitted((c) => [...c, correctionFor(original, open.action, nowAt())]);
+      // An all-clear before anyone has checked would be worse than none.
+      if (open.check && !open.checkedAt) return;
+      const checked = open.check && open.checkedAt ? { what: open.check, at: open.checkedAt } : undefined;
+      setCommitted((c) => [...c, correctionFor(original, open.action, nowAt(), checked)]);
       setOpenCorrections((m) => {
         const next = new Map(m);
         next.delete(entryId);
@@ -575,6 +596,18 @@ export function ConsoleProvider({
       setStrip((s) => (s?.kind === "correctable" && s.entry.id === entryId ? null : s));
     },
     [committed, nowAt, openCorrections],
+  );
+
+  /** The operator says the hazard has passed. Only then is the all-clear offered. */
+  const confirmCheck = useCallback(
+    (entryId: string) => {
+      setOpenCorrections((m) => {
+        const open = m.get(entryId);
+        if (!open?.check || open.checkedAt) return m;
+        return new Map(m).set(entryId, { ...open, checkedAt: nowAt() });
+      });
+    },
+    [nowAt],
   );
 
   const next = useCallback(() => {
@@ -692,6 +725,7 @@ export function ConsoleProvider({
         (p) => p.event.id,
       );
       setQueue(ids);
+      decidedRef.current = name === "empty" ? new Set(ids) : new Set();
       setDecided(name === "empty" ? new Set(ids) : new Set());
       setSelected(first && ids.includes(first) ? first : null);
 
@@ -793,6 +827,7 @@ export function ConsoleProvider({
             );
             setScenario(snap.scenario);
             setQueue(snap.queue);
+            decidedRef.current = new Set(snap.decided);
             setDecided(new Set(snap.decided));
             setSelected(snap.selected);
             setCommitted(snap.committed);
@@ -987,6 +1022,7 @@ export function ConsoleProvider({
     decide,
     reportCamera,
     correct,
+    confirmCheck,
     next,
     applyState,
     settling,
@@ -1034,6 +1070,9 @@ export function ConsoleProvider({
           onCorrect={() => correct(strip.entry.id)}
           onDismiss={() => setStrip(null)}
           shortcuts={shortcuts}
+          check={openCorrections.get(strip.entry.id)?.check}
+          checked={Boolean(openCorrections.get(strip.entry.id)?.checkedAt)}
+          onCheck={() => confirmCheck(strip.entry.id)}
         />
       ) : strip ? (
         <DecisionStrip

@@ -15,7 +15,7 @@
     "took": {
       "id": "tone",
       "label": "Sound the bay 2 warning tone",
-      "reversibility": "reversible"
+      "reversibility": "correctable"
     },
     "outcome": "The tone played in bay 2. The driver moved off the walkway."
   },

@@ -128,6 +128,14 @@ undone. A correction is a new action with its own entry and time, never an
 undo. Reporting a camera problem is separate from rejecting: it sends a check
 request, leaves the proposal open and leaves monitoring on.
 
+A reversible decision does not run until its window closes. That is only
+honest for actions that can wait. A warning cannot: the bay 4 warning tone
+is correctable, so it plays the moment the operator sends it, and the log
+records the time it ran. Its follow-up, the all-clear, is offered only after
+the operator says they have checked the lane is clear. Whether warnings
+should need a person at all is an open policy question; see
+[docs/operational-assumptions.md](docs/operational-assumptions.md).
+
 ## Activity, `/trail`
 
 Entries read as sentences: what the agent recommended and at what confidence,

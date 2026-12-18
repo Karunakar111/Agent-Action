@@ -345,3 +345,42 @@ test("every case has a camera frame slot whose time matches the case's latest fr
     assert.ok(b.left >= 0 && b.top >= 0 && b.left + b.width <= 100 && b.top + b.height <= 100, `${ev.id} box inside the image`);
   }
 });
+
+/* ---- the bay 4 warning ---- */
+
+test("warning tone: correctable, runs at once, never reversible, all-clear gated on a check", () => {
+  const tone = bay.proposal;
+  assert.equal(tone.id, "tone");
+  assert.equal(tone.reversibility, "correctable", "a sound cannot be taken back");
+  assert.equal(tone.progressive, undefined, "no 'not sent yet' wording for it");
+  assert.equal(tone.executesAfterMinutes, undefined, "no delay");
+  assert.equal(tone.correctingAction, "Sound the all-clear in bay 4");
+  assert.ok(tone.followUpCheck, "the all-clear needs the operator to check first");
+  assert.ok(!/undo/i.test(tone.correctingAction!), "the follow-up is not an undo");
+  for (const e of trail) {
+    if (e.took?.id === "tone") assert.equal(e.took.reversibility, "correctable", `seed ${e.id}`);
+  }
+});
+
+test("warning tone: the log records when it ran, which is when it was sent", () => {
+  const { v, check } = at(bay, T("14:26:05"));
+  const entry = entryFor({ event: bay, decision: "approve", action: bay.proposal, band: check.actionBand, at: T("14:26:05"), verification: v });
+  assert.equal(entry.at, T("14:26:05"));
+  assert.equal(entry.executedAt, T("14:26:05"), "executed at the decision, no window");
+  assert.equal(entry.took?.reversibility, "correctable");
+  const allClear = correctionFor(entry, bay.proposal.correctingAction!, T("14:27:40"), {
+    what: bay.proposal.followUpCheck!,
+    at: T("14:27:31"),
+  });
+  assert.equal(allClear.corrects, entry.id, "the warning stays in the record; the all-clear is a new entry");
+  assert.equal(allClear.executedAt, T("14:27:40"));
+  assert.match(allClear.sentence, /confirmed the bay 4 lane is clear at 14:27:31, then followed up: sound the all-clear in bay 4/);
+});
+
+test("genuinely reversible decisions keep their window: no execution time until it closes", () => {
+  const { v, check } = at(zone, T("14:26:05"));
+  const hold = zone.alternatives.find((a) => a.reversibility === "reversible")!;
+  const entry = entryFor({ event: zone, decision: "override", action: hold, band: check.actionBand, at: T("14:26:05"), verification: v });
+  assert.equal(entry.took?.reversibility, "reversible");
+  assert.equal(entry.executedAt, undefined, "stamped by the console when the window closes");
+});

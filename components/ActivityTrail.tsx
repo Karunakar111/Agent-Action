@@ -21,6 +21,10 @@ const SAME_SHIFT = "2026-08-04";
 export interface OpenCorrection {
   action: string;
   cost: string;
+  /** Must be confirmed by the operator before the follow-up is offered. */
+  check?: string;
+  /** When the operator confirmed it. */
+  checkedAt?: string;
 }
 
 /** Today's entries read as a time; older ones need the day too. */
@@ -45,9 +49,11 @@ function Entry({
   open,
   correctKey,
   onCorrect,
+  onCheck,
 }: {
   entry: TrailEntry;
   corrections: TrailEntry[];
+  onCheck?: () => void;
   /** The correction still available on this entry, if any. */
   open?: OpenCorrection;
   /** The digit that fires it, so it costs one keystroke from here. */
@@ -87,16 +93,27 @@ function Entry({
       */}
       {open && onCorrect && (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <button
-            type="button"
-            onClick={onCorrect}
-            className="rounded-[4px] border border-line-strong bg-raised px-3 py-1.5 text-[13px] text-text hover:border-primary"
-          >
-            {open.action}
-            {correctKey && (
-              <kbd className="ml-2 font-mono text-[11px] text-muted">{correctKey}</kbd>
-            )}
-          </button>
+          {open.check && !open.checkedAt ? (
+            <button
+              type="button"
+              onClick={onCheck}
+              className="rounded-[4px] border border-line-strong bg-raised px-3 py-1.5 text-[13px] text-text hover:border-primary"
+            >
+              I have checked: {open.check.charAt(0).toLowerCase()}
+              {open.check.slice(1)}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onCorrect}
+              className="rounded-[4px] border border-line-strong bg-raised px-3 py-1.5 text-[13px] text-text hover:border-primary"
+            >
+              {open.action}
+              {correctKey && (
+                <kbd className="ml-2 font-mono text-[11px] text-muted">{correctKey}</kbd>
+              )}
+            </button>
+          )}
           <p className="flex-1 text-[12px] leading-relaxed text-muted">
             A follow-up action, not an undo. {open.cost}
           </p>
@@ -126,8 +143,10 @@ export function ActivityTrail({
   correctable,
   onFilter,
   onCorrect,
+  onCheck,
 }: {
   entries: TrailEntry[];
+  onCheck: (entryId: string) => void;
   filter: TrailFilter;
   /** Entry id → the correction still open on it. */
   correctable: Map<string, OpenCorrection>;
@@ -199,6 +218,7 @@ export function ActivityTrail({
                 open={open}
                 correctKey={at >= 0 ? at + 1 : undefined}
                 onCorrect={open ? () => onCorrect(entry.id) : undefined}
+                onCheck={open?.check ? () => onCheck(entry.id) : undefined}
               />
             );
           })}

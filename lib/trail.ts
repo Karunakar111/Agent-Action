@@ -164,6 +164,9 @@ export function timesOf(entry: TrailEntry): string | null {
     parts.push(`schedule read ${formatClockSeconds(entry.evidence.retrievedAt)}`);
   }
   parts.push(`decided ${formatClockSeconds(entry.at)}`);
+  if (entry.executedAt && !entry.reversed) {
+    parts.push(`ran ${formatClockSeconds(entry.executedAt)}`);
+  }
   if (entry.executesAt && !entry.reversed) {
     parts.push(`lands about ${formatClock(entry.executesAt)}`);
   }
@@ -199,6 +202,10 @@ export function entryFor(outcome: Outcome): TrailEntry {
     executesAt: action?.executesAfterMinutes
       ? iso(ms(outcome.at) + action.executesAfterMinutes * 60000)
       : undefined,
+    // Immediate actions run at the decision. A reversible one runs when its
+    // window closes, and the console stamps it then.
+    executedAt:
+      action && action.reversibility !== "reversible" && !action.executesAfterMinutes ? outcome.at : undefined,
     proposed: { id: event.proposal.id, label: event.proposal.label, band: outcome.band },
     evidence:
       v.status === "not-applicable"
@@ -263,14 +270,23 @@ export function reversedEntry(entry: TrailEntry, at: string): TrailEntry {
 /**
  * A correction is a new decision, not an edit, with its own time.
  */
-export function correctionFor(entry: TrailEntry, correctingAction: string, at: string): TrailEntry {
+export function correctionFor(
+  entry: TrailEntry,
+  correctingAction: string,
+  at: string,
+  checked?: { what: string; at: string },
+): TrailEntry {
+  const confirmed = checked
+    ? `${OPERATOR} confirmed ${checked.what.charAt(0).toLowerCase()}${checked.what.slice(1)} at ${formatClockSeconds(checked.at)}, then followed up: `
+    : `${OPERATOR} followed up: `;
   return {
     id: nextId("cor"),
     at,
+    executedAt: at,
     operator: OPERATOR,
     plate: entry.plate,
     decision: entry.decision,
-    sentence: `${OPERATOR} followed up: ${correctingAction.toLowerCase()}.`,
+    sentence: `${confirmed}${correctingAction.toLowerCase()}.`,
     kind: "correction",
     eventId: entry.eventId,
     corrects: entry.id,

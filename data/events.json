@@ -230,10 +230,12 @@
     "proposal": {
       "id": "tone",
       "label": "Sound the bay 4 warning tone",
-      "reversibility": "reversible",
-      "consequence": "A tone plays in bay 4. Nothing stops moving.",
-      "progressive": "Sounding the bay 4 warning tone",
-      "outcome": "The tone played in bay 4. Nothing stopped moving."
+      "reversibility": "correctable",
+      "consequence": "A tone plays in bay 4 at once. Nothing stops moving.",
+      "outcome": "The tone played in bay 4. Nothing stopped moving.",
+      "correctingAction": "Sound the all-clear in bay 4",
+      "correctionCost": "Offered once you have checked the lane is clear. The warning stays in the record.",
+      "followUpCheck": "The bay 4 lane is clear"
     },
     "alternatives": [
       {
