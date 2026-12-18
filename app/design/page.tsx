@@ -41,7 +41,7 @@ const REVEAL_AFTER_PANEL: Shot = {
   alt: "Current guided flow just after Review evidence was clicked. The pointer has not moved and rests on the tow option, which shows no hover state. All three options look the same.",
 };
 const REVEAL_AFTER: Shot = {
-  src: "/design/evidence-step.webp",
+  src: "/design/evidence-step-v8.webp",
   w: 1600,
   h: 696,
   alt: "The guided evidence step: the camera frame with the booking pinned to the trailer, the AI recommendation beside the verified dock schedule, and three options with none promoted.",
