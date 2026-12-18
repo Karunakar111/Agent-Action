@@ -3,21 +3,20 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ActivityTrail } from "./ActivityTrail";
-import { useConsole } from "./ConsoleProvider";
+import { typing, useConsole } from "./ConsoleProvider";
 import { FILTER_CYCLE, correctableInView } from "@/lib/trail";
 import type { TrailFilter } from "@/lib/trail";
 
 export function TrailPage() {
   const router = useRouter();
-  const { entries, openCorrections, correct } = useConsole();
+  const { entries, openCorrections, correct, confirmCheck, shortcuts } = useConsole();
   /** Overrides first — they are the reason this page exists. */
   const [filter, setFilter] = useState<TrailFilter>("overrides");
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!shortcuts || typing(e.target)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
 
       if (e.key.toLowerCase() === "f") {
         e.preventDefault();
@@ -43,7 +42,7 @@ export function TrailPage() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [correct, entries, filter, openCorrections, router]);
+  }, [correct, entries, filter, openCorrections, router, shortcuts]);
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto">
@@ -53,6 +52,7 @@ export function TrailPage() {
         correctable={openCorrections}
         onFilter={setFilter}
         onCorrect={correct}
+        onCheck={confirmCheck}
       />
     </main>
   );

@@ -1,0 +1,84 @@
+{
+  "_about": "Camera frames shown as evidence, one per event. All three images are simulated, so simulated stays true. box is the subject's bounds and anchor is where the booking annotation's leader meets the box, both in percent of the image. zone is the painted Loading Zone C outline in the image, kept as data; the interface does not draw it. label names the subject in the box; without one, the console labels a trailer by plate and stop time. See docs/camera-frames.md.",
+  "frames": {
+    "evt-2291": {
+      "src": "/evidence/dock-03.webp",
+      "width": 1920,
+      "height": 1080,
+      "camera": "DOCK-03",
+      "capturedAt": "2026-08-04T14:25:40Z",
+      "simulated": true,
+      "alt": "Simulated view from Dock camera 3: a trailer with its tractor unit, stationary inside the painted Loading Zone C markings, beside trailers backed into the dock bays.",
+      "box": {
+        "left": 42.6,
+        "top": 43.4,
+        "width": 23.0,
+        "height": 28.0
+      },
+      "anchor": {
+        "x": 54.1,
+        "y": 43.4
+      },
+      "zone": [
+        [
+          38.6,
+          72.0
+        ],
+        [
+          51.0,
+          75.9
+        ],
+        [
+          68.3,
+          55.0
+        ],
+        [
+          55.9,
+          51.1
+        ]
+      ]
+    },
+    "evt-2292": {
+      "src": "/evidence/gate-01.webp",
+      "width": 1920,
+      "height": 1080,
+      "camera": "GATE-01",
+      "capturedAt": "2026-08-04T14:25:50Z",
+      "simulated": true,
+      "alt": "View from Gate camera 1: a white panel van stopped at the closed entry barrier, nose to the barrier arm.",
+      "box": {
+        "left": 35.4,
+        "top": 24.6,
+        "width": 25.6,
+        "height": 44.5
+      },
+      "anchor": {
+        "x": 48.2,
+        "y": 24.6
+      },
+      "zone": [],
+      "label": "Van R-2208-M at the barrier"
+    },
+    "evt-2293": {
+      "src": "/evidence/dock-05.webp",
+      "width": 1920,
+      "height": 1080,
+      "camera": "DOCK-05",
+      "capturedAt": "2026-08-04T14:25:55Z",
+      "simulated": true,
+      "alt": "View from Dock camera 5: a person in a high-visibility vest walking in the marked vehicle lane beside bay 4.",
+      "box": {
+        "left": 45.4,
+        "top": 30.0,
+        "width": 8.8,
+        "height": 41.9
+      },
+      "anchor": {
+        "x": 49.8,
+        "y": 30.0
+      },
+      "zone": [],
+      "label": "Person on foot in the vehicle lane"
+    }
+  }
+}

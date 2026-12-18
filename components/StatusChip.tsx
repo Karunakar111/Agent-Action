@@ -1,4 +1,4 @@
-import type { ConfidenceBand } from "@/lib/types";
+import type { ConfidenceBand, CrossCheck } from "@/lib/types";
 
 /**
  * Status as a word plus a shape, never as colour alone.
@@ -8,15 +8,22 @@ import type { ConfidenceBand } from "@/lib/types";
  * an event.
  */
 const BAND: Record<ConfidenceBand, { label: string; className: string }> = {
-  clear: { label: "Clear", className: "border-line-strong text-dim" },
-  check: { label: "Check", className: "border-line-strong bg-raised text-text" },
-  review: { label: "Needs review", className: "border-warn/50 bg-warn-dim text-warn-strong" },
+  clear: { label: "High confidence", className: "border-line-strong text-dim" },
+  check: { label: "Medium confidence", className: "border-line-strong bg-raised text-text" },
+  review: { label: "Low confidence", className: "border-warn/50 bg-warn-dim text-warn-strong" },
 };
 
 export function BandChip({ band }: { band: ConfidenceBand }) {
   const b = BAND[band];
   return <Chip className={b.className}>{b.label}</Chip>;
 }
+
+/** Plain words for a band, for sentences. */
+export const BAND_WORDS: Record<ConfidenceBand, string> = {
+  clear: "High",
+  check: "Medium",
+  review: "Low",
+};
 
 /** Marks a proposal the console has argued with, in the rail and the case. */
 export function DemotedChip() {
@@ -25,7 +32,7 @@ export function DemotedChip() {
       <span aria-hidden="true" className="mr-1">
         ▲
       </span>
-      Demoted
+      Confidence lowered
     </Chip>
   );
 }
@@ -44,4 +51,21 @@ export function Chip({
       {children}
     </span>
   );
+}
+
+/**
+ * One label for a case's state, not a stack of them. When the console has
+ * found something, that finding is the label ("Conflicting booking"); the
+ * confidence band only shows when nothing more specific explains it.
+ */
+export function CaseStatusChip({ check }: { check: CrossCheck }) {
+  const status = check.verification.status;
+  if (status === "conflict") {
+    return <Chip className="border-warn/50 bg-warn-dim text-warn-strong">Conflicting booking</Chip>;
+  }
+  if (status === "unavailable") {
+    return <Chip className="border-warn/50 bg-warn-dim text-warn-strong">Schedule unavailable</Chip>;
+  }
+  if (check.lowered) return <DemotedChip />;
+  return <BandChip band={check.actionBand} />;
 }

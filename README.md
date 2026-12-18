@@ -1,228 +1,180 @@
-# The agent reads the lane. It cannot read the permit log.
+# The agent reads the yard. It cannot read the dock schedule.
 
-A vision-ops triage console. An AI agent reviews camera events, proposes an
-action, and a human operator approves, overrides, or rejects it.
+A vision-ops triage console. An AI agent reviews camera events and recommends
+an action. A human operator approves it, chooses a different action
+(override), or rejects it.
 
 The interesting failure in ops AI is not the model misseeing something. It is
-the model seeing correctly and still being wrong, because a person already
-decided something it has no access to. This console is built around that case.
+the model seeing correctly and still being wrong, because the fact that
+matters lives in a system it has no access to. This console is built around
+that case.
+
+Self-initiated, fictional concept. The depot, cameras, dock schedule and
+decisions are fixtures.
 
 ---
 
 ## The case it is built around
 
-A trailer is stationary across a fire lane. It has been there six minutes; the
-site rule trips a tow at five. The agent is looking straight at it and is not
-confused: **detection is clear, and it is right.**
+A trailer stopped in Loading Zone C at 14:19. At 14:25 the agent recommends a tow: it has been there six minutes. The site rule
+(LZ-03) tows anything left there for more than five, unless the dock office
+has scheduled a delivery for it. The agent is looking straight at the trailer
+and is not confused: **what it saw is right.**
 
-Twenty-two minutes earlier, an operator released that same plate as a scheduled
-delivery. Permit 4471 covers the lane until 14:30 — eighteen more minutes.
+At 13:50 the dock office booked that trailer into the dock schedule as a
+scheduled delivery, exception D-4471, valid until 14:30.
 
-The agent cannot know this. It watches cameras. It has never seen a permit.
+The agent cannot know this. It is a vision model scoped to camera feeds. It
+can read the rule, exception clause included, but it cannot check the clause.
 
-So a second system does the knowing. `lib/console.ts` reads the console's own
-decision trail, finds the release still open on that plate, and **demotes the
-agent's action confidence to `review`**. Detection is left untouched, because
-detection was never the problem.
+## Five parts, kept apart
 
-The two confidences then disagree on screen, in their own words:
+| Part | What it does | What it cannot do |
+|---|---|---|
+| Camera agent | Detects events, infers what they mean, recommends an action | Read any system other than its cameras |
+| Site policy | The rulebook, with exceptions only another system can check | Say whether an exception applies today |
+| Dock schedule | External system owned by the dock office. Holds bookings and delivery exceptions | Be read by the agent |
+| Oversight console (this product) | Reads the dock schedule itself, at decision time, and puts the decision in front of a person | Change what the agent saw |
+| Decision history | The console's log of what people decided | Authorise anything. It shows patterns, never evidence |
 
-> **Detection** — Clear. There is a trailer, it is stationary, and it is across the lane.
-> **Proposed action** — Needs review. The console demoted this. The agent still rates it clear.
+`lib/console.ts` reads the dock schedule for the case in front of the
+operator, judges the record **at the current time**, and lowers the agent's
+confidence in its *action* when the schedule contradicts it. Detection
+confidence is never touched, because detection was never the problem.
 
-The agent is never told it was wrong. It has no way to find out. Something else
-knew.
+## Evidence is judged at decision time
 
-## What that buys, mechanically
+Times are kept apart everywhere, and tested for consistency
+(`tests/logic.test.ts`):
 
-The demotion is derived, not authored. Delete the trail entry in
-`data/trail.json` and the proposal stops being demoted, the bands stop
-disagreeing, and the card collapses to a compact one-keystroke approve. Nothing
-about the contradiction is written on the event.
+| Time | Loading zone case |
+|---|---|
+| Arrived (stopped) | 14:19 |
+| Detected (threshold crossed) | 14:24 |
+| Agent recommended ("six minutes") | 14:25 |
+| Latest camera frame (the frame shown, and its on-screen time) | 14:25:40 |
+| Review starts | 14:26, at the visitor's first action |
+| Decided | the moment of commit |
+| Lands in the world | a tow arrives about six minutes after dispatch |
+
+The schedule can return five things, and each has its own treatment:
+
+| Finding | What the console does |
+|---|---|
+| Booking valid now | Confidence lowered to low. The option the schedule supports is listed first. The tow is marked as going against the schedule. |
+| Booking ended | The rule applies again. The "log as scheduled delivery" option is withdrawn, with the reason. |
+| Nothing on file | The agent's recommendation stands. |
+| Schedule unavailable | Nothing is verified. Confidence drops one step and the least consequential option comes first. |
+| Still reading | Final actions wait for the read. |
+
+A booking that is valid when the trailer is seen can end while the operator is
+reading. The case says so, the options change, and any open decision step
+closes. At the moment of commit the schedule is read again; if the finding has
+changed since the operator last saw it, **nothing runs** and the new evidence
+is shown. Stale evidence never silently justifies an action.
+
+## Automation bias, both ways
+
+Opening the conflicting record never focuses or promotes the irreversible
+action. Enter never approves anything from the case: it only activates
+whatever is focused. A number key on a final action opens its deliberate
+step; it never commits. Repeated keys are ignored, and for a moment after any
+decision number keys wait, so a double press cannot act on the next case.
+
+The fix for automation bias is not the opposite bias. When the schedule
+contradicts the agent, no option is drawn as the main button, the alternative
+included: options are ordered by evidence, then consequence, and labelled with
+what they match or go against. Only a verified, high-confidence recommendation
+that can be undone or corrected gets the main button.
 
 ## Interaction cost
 
 The rule the piece is judged on: **overriding must cost fewer interactions than
-agreeing.** Measured by keyboard, on the demoted proposal:
+agreeing.** By keyboard, with the booking valid:
 
-| Path | Keys | |
+| Path | Interactions |
+|---|---|
+| Log as scheduled delivery (what the schedule supports) | `1`. Reversible, 10 second undo |
+| Radio the dock supervisor | `2`. Correctable |
+| Reject | `0`, then a reason letter |
+| Approve the tow (against the schedule) | `3`, a reason, the plate typed out, then the button |
+
+A final action with nothing against it (no booking on file) is `1`, then press
+and hold for about a second.
+
+## Confidence is plain words, not numbers
+
+No percentages anywhere: the prototype has no model scores to show. Bands read
+as high, medium and low confidence, and the case shows the agent's own
+confidence beside the console's when they differ.
+
+## Queue order
+
+Safety first, then anything time limited, then the longest wait. Waiting raises
+a routine event one tier after 20 minutes, never to safety. A person in a
+vehicle lane is always first. Opening a case never moves it: the guided link
+(`/console?event=evt-2291`) opens the trailer while the queue keeps its order.
+
+## After the decision
+
+| | Queue | Treatment |
 |---|---|---|
-| Override | **1** | `2` or `3` — the alternatives are pre-computed, never a form |
-| Reject | **2** | `0`, then a reason |
-| Approve | **2** | `1` opens the release record, `Enter` dispatches |
+| **Reversible** | advances at once | Strip with a 10 second countdown that pauses on hover or focus, `u` to undo |
+| **Correctable** | advances at once | Offer with the follow-up action and its own cost, `r` to run it |
+| **Final** | **holds** | Full panel with the four times, no undo anywhere, `n` to advance |
 
-Approve is gated because agreeing here means overriding an operator who already
-decided — so you read them first. The gate key and the commit key are
-deliberately different: when both were `1`, two fast presses dispatched an
-irreversible tow with the record never read. The gate bought a keystroke, not
-attention.
+Undo puts the case back next in the queue and writes one log entry marked as
+undone. A correction is a new action with its own entry and time, never an
+undo. Reporting a camera problem is separate from rejecting: it sends a check
+request, leaves the proposal open and leaves monitoring on.
 
-## Confidence is layout, not a badge
+A reversible decision does not run until its window closes. That is only
+honest for actions that can wait. A warning cannot: the bay 4 warning tone
+is correctable, so it plays the moment the operator sends it, and the log
+records the time it ran. Its follow-up, the all-clear, is offered only after
+the operator says they have checked the lane is clear. Whether warnings
+should need a person at all is an open policy question; see
+[docs/operational-assumptions.md](docs/operational-assumptions.md).
 
-No percentages anywhere. The band changes the shape of the card.
+## Activity, `/trail`
 
-- **`clear`** — compact, reasoning folded, approve is one keystroke
-- **`check`** — wider, reasoning fully visible without a click
-- **`review`** — full width, evidence beside the disagreement, approve gated
+Entries read as sentences: what the agent recommended and at what confidence,
+what the console verified in the dock schedule and when, what the operator did,
+and any reason given for going against the schedule. Overrides are the default
+filter.
 
-Three proposals are in the demo queue so the contrast is visible: a gate van
-(`clear`), a person in a bay lane (`check`), and the fire lane (`review`).
+## Accessibility
 
-## Reversibility is stated before the commit
-
-Every action carries `reversible`, `correctable`, or `final`, and says what it
-does to the queue — which is the difference between two things that otherwise
-look alike:
-
-- *Log as permitted* — reversible. The agent stops proposing on this plate until 14:30.
-- *Take no action* — nothing is recorded. The agent proposes again in about six minutes.
-
-There is no disabled Undo anywhere. `correctable` names its correcting action;
-`final` says plainly that it cannot be undone or corrected.
+Skip link to the current case. Focus moves to the next case after a decision.
+Every control is keyboard reachable with a visible focus ring. Single-key
+shortcuts can be turned off in the header (WCAG 2.1.4).
 
 ## Running it
 
 ```bash
 npm install
-```
-
-```bash
 npx next dev
 ```
 
-Then <http://localhost:3000>. Add `?reasoning=error` to see the state where the
-agent's reasoning fails to load — overriding still costs one keystroke, because
-the alternatives do not depend on it; agreeing is held until it is readable.
+Then <http://localhost:3000>: the story at `/`, the console at `/console`,
+the design rationale at `/design`. Every state loads from a link; `/states` lists
+them. For testing, `/console` also takes `?schedule=valid|expired|missing|unavailable`,
+`?at=HH:MM:SS` to start the session clock, and `?event=` to open one case first.
 
-## The shell
-
-A thin monospace status bar (site, operator, shift, cameras watching) and a
-280px queue rail. The rail shows what the header used to only count: every
-proposal waiting, with its camera, plate, summary, how long it has sat there,
-and **confidence as weight** — a `review` row is heavier than a `clear` one
-before you read a word. Demoted proposals are marked in the rail, not only
-once you open them.
-
-`j` and `k` walk the rows, `Enter` opens one. Opening **moves that row to the
-front of the queue rather than jumping the cursor to it** — jumping would
-leave everything in between behind with no way back, and the queue is a list
-of things owed, not a scrollbar.
-
-`Enter` was already the commit key for a gated approve, and the card's key
-handler registers first (child effects run before parent ones). So the rail
-claims `Enter` in the capture phase and **only while `j`/`k` have actually
-moved off the current row**. Otherwise the card never sees a difference.
-
-The rail persists through the acted-on states, with decided rows marked
-`done`, so the operator can always see what is next.
-
-## After the decision
-
-Three reversibility classes, three structurally different treatments — not one
-component with swapped copy.
-
-| | Queue | Treatment |
-|---|---|---|
-| **Reversible** | advances at once | Sticky strip, live countdown, `u` to undo, then resolves to committed |
-| **Correctable** | advances at once | Tinted two-row offer, no countdown, the correcting action on `r` |
-| **Final** | **holds** | Full panel, the consequence in progress, no undo anywhere, `n` to advance |
-
-A reversible decision runs through three tenses, and the copy for each is
-authored in the data rather than conjugated in a component:
-
-> **before** — Log as permitted, hold until 14:30
-> **during** — `T-4471-K` · Logging as permitted, holding until 14:30 — undo, or until your next decision · `3s` · **Undo** `u`
-> **after** — `T-4471-K` · The agent stopped proposing on this plate until 14:30.
-
-**The strip leads with the plate**, and that is the whole reason one keystroke
-is one interaction. By the time the strip exists the operator is reading a
-different vehicle; an action label with no subject makes the window
-undecidable, so they let it lapse. The first review of this screen found undo
-technically reachable and practically dead for exactly that reason.
-
-A **correctable** decision is not a variant of that. It is a different
-component on purpose, because a countdown and a second action are not two
-settings of one control:
-
-> `T-4471-K` · **ALREADY HAPPENED** · The dock supervisor was raised on channel 2. The agent kept watching.
-> **[ Radio again to stand down `r` ]** — a new action with its own entry, it does not undo the above. A second call on channel 2. The supervisor stands down; the trailer is still in the lane.
-
-The reversible strip is a **timer**: one line, ticking digits, on the page
-background, offering an Undo that erases. The correction offer is a **small
-proposal**: two rows, tinted `disagree` — the same colour the override buttons
-carry, because correcting yourself is overriding yourself — with a bordered
-action and its own cost beneath it. Measured, they are 51px and 67px tall and
-different colours; you cannot mistake one for the other at a glance.
-
-**The correction states its own price**, because a second action has one:
-restarting the bay 4 conveyor costs about four minutes of line time and a crew
-stood waiting, whatever the reason it was stopped. That is `correctionCost` in
-the data — distinct from `outcome`, which describes what the *first* action
-did. And the offer says outright that it does not undo anything, so the trail
-keeping both entries is never a surprise.
-
-`n` belongs to Final alone. Final holds the queue, so the keystroke *is* the
-acknowledgement. Reversible has already advanced — `n` there would be a key
-pressed to reach a card that is on screen, on the most routine decision in the
-queue, competing for the same eight seconds the undo window needs.
-
-Final is the one class that holds the queue. Not because it can be taken back —
-it cannot — but because it is the only class with nothing to put in a strip, and
-a tow truck leaving the yard should be more than a flicker on the way to the
-next card. Everything else advances immediately, because a console that stalls
-eight seconds per event is unusable at volume.
-
-Undo does not move you. It puts the card back at the next position and leaves you
-where you are — being yanked out of a card you are mid-read of is the exact
-context loss undo exists to catch. A reversible decision is not written to the
-trail until its window closes, so undo genuinely leaves no trace.
-
-A correction is a **new action with its own entry**, never an undo, and it is
-linked to the decision it follows.
-
-## The trail — `/trail`
-
-A real page, linked from the header, with `t` as a shortcut both ways and `esc`
-back. Entries read as sentences, because a future reader has the log and nothing
-else. Each one carries what was proposed and at what confidence, whether the
-console overruled the agent, what the operator did, and what happened in the
-world:
-
-> 14:12 — The agent proposed dispatch tow to north fire lane on T-4471-K (needs
-> review). **The console demoted it: the agent reads the lane, it cannot read the
-> permit log.** Priya Raman changed it to log as permitted, hold until 14:30.
-> Then took it back inside the undo window, so it never ran. Nothing was
-> dispatched, and nothing left this console. `REVERSED`
-
-**A reversal is one entry, not two.** The decision happened — the operator made
-it — so the log says it was made and not allowed to stand. A silent gap would be
-the console forgetting on the operator's behalf. `crossCheck` skips reversed
-entries, so a permit that was taken back authorises nothing.
-
-**Overrides are the default filter** — they are where the agent and the yard
-disagree, which is where the system is failing or learning. `f` cycles to
-everything and to corrections.
-
-The session lives in a provider above the routes, so a decision made on the queue
-is still in the trail after navigating, and an **undo window opened on the queue
-keeps counting while the trail is read**. A hard reload still resets it; there is
-no database.
-
-One deviation from the brief's example sentence: reject reasons are recorded, but
-overrides are not given a reason. Prompting for one would add an interaction to
-the override path, and overriding must stay cheaper than agreeing.
+```bash
+npm test         # decision logic, with Node's built-in test runner
+npm run lint
+npm run typecheck
+```
 
 ## Scope
 
 A portfolio piece, not a product. Demo data is static JSON in `/data`; there is
-no database and no camera integration — the stills are drawn in
-`components/CameraStill.tsx`. `/api/triage` is stubbed and returns the static
-reasoning lines. Auth, settings, onboarding, and mobile layouts are out of
-scope by design. Built for 1440×900.
-
-The operator is hardcoded as Priya Raman; multi-user is out of scope. Decisions
-accumulate in memory, so a reload resets the session.
-
-**Not built yet:** persistence, and a second correction on an already-corrected
-entry — `correctingAction` is prose rather than a full action, so corrections are
-capped at one.
+no database, no camera integration and no real dock schedule integration. All
+three camera frames are simulated images, labelled as such on screen. Each is
+set in `data/evidence.json` (image, frame time, subject box, annotation
+anchor, label); see `docs/camera-frames.md`. `components/CameraStill.tsx` is
+the drawn fallback for a case without an image. `/api/triage` is stubbed.
+Auth, settings and onboarding are out of scope. Built for 1440×900 and
+checked at 1366×768 and 390×844. The operator is hardcoded. The session is
+kept in the browser tab, so it survives a reload; Restart simulation clears it.

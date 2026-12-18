@@ -29,31 +29,73 @@ export const STATE_GROUPS: StateGroup[] = [
       {
         name: "Clear proposal",
         description:
-          "The agent is confident and nothing in the record contradicts it. Compact case, approval is one keystroke.",
+          "The gate van. The agent is confident, the dock schedule has no booking, and the action can be undone. The one case where the recommendation is drawn as the main button.",
         href: "/console?state=proposal-clear",
       },
       {
-        name: "Demoted proposal",
+        name: "Risk-ordered queue",
         description:
-          "The agent read the lane correctly and drew the wrong conclusion. The console finds a permit the agent cannot see and demotes its confidence in the action. Approval is gated.",
+          "The queue as an operator meets it: the person in the bay 4 vehicle lane first, then the loading zone, then the gate.",
+        href: "/console?state=queue",
+      },
+    ],
+  },
+  {
+    title: "Evidence states",
+    blurb: "The loading zone case, with each thing the dock schedule can return.",
+    states: [
+      {
+        name: "Booking valid: conflicting evidence",
+        description:
+          "Exception D-4471 is valid until 14:30. The console lowers its confidence in the tow, lists the option the schedule supports first, and marks the tow as going against it.",
         href: "/console?state=proposal-demoted",
+      },
+      {
+        name: "Booking ends during review",
+        description:
+          "The session clock starts at 14:29:40. Twenty seconds in, the booking ends: the case says so, the hold option is withdrawn and any open decision step closes. The camera's view is now over 90 seconds old, so a tow first needs a fresh look.",
+        href: "/console?state=exception-expiring",
+        note: "Live: the change happens 20 seconds after loading.",
+      },
+      {
+        name: "Booking already ended",
+        description:
+          "The booking was valid when the trailer stopped at 14:19 and ended at 14:22, before the agent recommended at 14:25. Judged at decision time, the rule applies again.",
+        href: "/console?state=exception-expired",
+      },
+      {
+        name: "No booking",
+        description: "Nothing in the dock schedule. The agent's recommendation stands.",
+        href: "/console?state=exception-missing",
+      },
+      {
+        name: "Booking ended, trailer has left",
+        description:
+          "The booking ended at 14:22, so the rule applies again. Open the tow and ask the camera to look again: it reports the trailer has gone, and the tow is withdrawn. A booking ending is not proof the vehicle is still there.",
+        href: "/console?state=exception-expired&presence=gone",
+      },
+      {
+        name: "Dock schedule unavailable",
+        description:
+          "The schedule cannot be read. Nothing is verified, so confidence drops, the least consequential option comes first and the tow needs a reason and the plate.",
+        href: "/console?state=schedule-unavailable",
       },
     ],
   },
   {
     title: "Decision states",
-    blurb: "The controls an operator uses, and the gate in front of the risky one.",
+    blurb: "The controls an operator uses, and the deliberate step in front of the risky ones.",
     states: [
       {
-        name: "Approval gate",
+        name: "Final action against the evidence",
         description:
-          "The release record has been opened, so approving is now possible. The gate key and the commit key differ on purpose.",
-        href: "/console?state=approve-gate",
+          "The tow's deliberate step with a valid booking on file: a reason and the typed plate, and no default focus on the commit button.",
+        href: "/console?state=final-step",
       },
       {
-        name: "Take no action reasons",
+        name: "Reject reasons",
         description:
-          "Declining is still a decision, so it records why. Each reason states its reversibility and what it does to the queue.",
+          "Rejecting is still a decision, so it records why. Each reason says what it does. None of them stops monitoring: that is a separate camera check request.",
         href: "/console?state=reject-reasons",
       },
     ],
@@ -63,28 +105,28 @@ export const STATE_GROUPS: StateGroup[] = [
     blurb: "What the operator sees after committing, by reversibility class.",
     states: [
       {
-        name: "Final — cannot be undone",
+        name: "Final: cannot be undone",
         description:
-          "A tow is dispatched. The queue holds, the evidence stays, and nothing is offered — no undo, disabled or otherwise.",
+          "With no booking on file, the tow is dispatched. The queue holds, the evidence stays, and the four times are shown: detected, schedule read, decided, and when the tow lands.",
         href: "/console?state=acted-final",
       },
       {
-        name: "Reversible — undo window open",
+        name: "Reversible: undo window open",
         description:
-          "Logged as permitted, with the eight-second reversal window still running. The queue has already advanced; the strip carries the plate and the undo.",
+          "Logged as a scheduled delivery, with the ten-second undo window running. The window pauses while the pointer or focus is on it.",
         href: "/console?state=acted-reversible",
-        note: "Live: the window closes after 8 seconds and resolves to the committed outcome.",
+        note: "Live: the window closes after 10 seconds unless paused.",
       },
       {
-        name: "Correctable — follow-up offered",
+        name: "Correctable: follow-up offered",
         description:
-          "The radio call already happened. No countdown; the corrective action is offered as a new action with its own cost, never as an undo.",
+          "The radio call already happened. No countdown; the follow-up action is offered with its own cost, never as an undo.",
         href: "/console?state=acted-correctable",
       },
       {
-        name: "Activity trail",
+        name: "Activity",
         description:
-          "Every decision as a sentence a future reader can follow. Overrides are the default filter.",
+          "Every decision as a sentence a future reader can follow, with what the console verified and when. Overrides are the default filter.",
         href: "/trail",
       },
     ],
@@ -96,13 +138,13 @@ export const STATE_GROUPS: StateGroup[] = [
       {
         name: "Reasoning failed to load",
         description:
-          "The agent's explanation is unavailable. Override and take-no-action stay open; approval is withheld until the reasoning loads, with a retry available.",
+          "The agent's explanation is unavailable. Other actions and reject stay open; approving waits until the reasoning loads, with a retry available.",
         href: "/console?reasoning=error",
       },
       {
         name: "Empty queue",
         description:
-          "Nothing is waiting. Reports what is still true — cameras online, the last decision and its time — rather than an absence.",
+          "Nothing is waiting. Reports what is still true, cameras online and the last decision, rather than an absence.",
         href: "/console?state=empty",
       },
     ],
@@ -121,13 +163,19 @@ export const OUT_OF_SCOPE: ConsoleState[] = [
   {
     name: "Detection review queue",
     description:
-      "Where a frame goes when an operator rejects it as a bad detection. Named in two reject consequences.",
+      "Where a frame goes when an operator rejects it as a bad detection. Named in reject consequences.",
     href: null,
   },
   {
     name: "Camera maintenance",
     description:
-      "Where a camera goes when it is silenced, and how it comes back. Named in a reject consequence and its corrective action.",
+      "Where a camera check request goes. The console sends the request; pausing or disabling a camera is not built.",
+    href: null,
+  },
+  {
+    name: "Dock schedule integration",
+    description:
+      "The dock schedule is fixture data read through one function, with links to make it valid, expired, missing or unavailable. There is no real integration.",
     href: null,
   },
 ];

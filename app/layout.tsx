@@ -1,18 +1,17 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import { ConsoleProvider } from "@/components/ConsoleProvider";
-import { getQueue, getTrail } from "@/lib/events";
+import { getQueue, getSchedule, getTrail } from "@/lib/events";
+import { fontVariables } from "./fonts";
 import "./globals.css";
+import "./story.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+/** viewport-fit=cover so the mobile undo bar can respect the safe areas. */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://agent-action.vercel.app"),
@@ -35,7 +34,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${fontVariables} h-full antialiased`}
     >
       {/*
         The window does not scroll. Panels own their own scrolling, so a
@@ -48,7 +47,7 @@ export default function RootLayout({
           to still be there after navigating to the trail, and an undo window
           opened on the queue has to keep running while it is read.
         */}
-        <ConsoleProvider events={getQueue()} seed={getTrail()}>
+        <ConsoleProvider events={getQueue()} seed={getTrail()} schedule={getSchedule()}>
           {children}
         </ConsoleProvider>
       </body>

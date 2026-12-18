@@ -1,0 +1,196 @@
+/*
+  The visitor story (/ and /design). A light editorial page holding the
+  dark product. One accent from the subject, the yellow paint of Loading
+  Zone C: it marks camera detections and the verified booking, and is
+  never a button colour.
+
+  Contrast, checked against the ground each sits on (WCAG 2.1):
+    page  ink #161715, ink-2 #4c4e48 (7.5:1), ink-3 #5f615b (5.6:1) on #e6e5df
+    product ink #eeede8, ink-2 #b4b9b5 (9.4:1), ink-3 #959b97 (6.3:1) on #121416
+*/
+.story {
+  --paper: #e6e5df;
+  --ink: #161715;
+  --ink-2: #4c4e48;
+  --ink-3: #5f615b;
+  --rule: #c4c3ba;
+  --p-bg: #121416;
+  --p-bg-2: #1b1e21;
+  --p-line: #2e3338;
+  --p-ink: #eeede8;
+  --p-ink-2: #b4b9b5;
+  --p-ink-3: #959b97;
+  --mark: #e6b440;
+  --mark-soft: #2c2410;
+  --final: #e38a75;
+  --font-display: var(--font-instrument-serif);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-instrument-sans), system-ui, sans-serif;
+}
+.story .font-display {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+}
+.story :focus-visible {
+  outline: 2px solid #3f68cf;
+  outline-offset: 2px;
+}
+/* Focus moved by the page itself (a heading, a panel) shows no ring. */
+.story [tabindex="-1"]:focus-visible {
+  outline: none;
+}
+.story-window :focus-visible {
+  outline-color: #9db6f0;
+}
+
+.story-window {
+  background: var(--p-bg);
+  color: var(--p-ink);
+}
+@media (min-width: 640px) {
+  .story-window {
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow:
+      0 1px 2px rgba(20, 22, 20, 0.08),
+      0 10px 28px -18px rgba(20, 22, 20, 0.35);
+  }
+}
+
+.story-link {
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 4px;
+}
+.story-link:hover {
+  color: var(--ink);
+}
+
+/* Buttons: one filled action at a time, never the accent colour. */
+.story-primary {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--p-ink);
+  color: var(--p-bg);
+  padding: 0 22px;
+  font-size: 15.5px;
+  font-weight: 500;
+}
+.story-primary:hover {
+  background: #ffffff;
+}
+.story-plain {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--p-ink-2);
+  font-size: 15px;
+  text-decoration: underline;
+  text-decoration-color: var(--p-line);
+  text-underline-offset: 4px;
+}
+.story-plain:hover {
+  color: var(--p-ink);
+  text-decoration-color: var(--p-ink-3);
+}
+
+/* Options are equal: same weight, same shape. None is promoted. */
+.story-option {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--p-line);
+  border-radius: 6px;
+  padding: 10px 14px;
+  text-align: left;
+}
+/* Hover only once the pointer has actually moved after the options
+   appeared, so nothing is highlighted just for being under a still cursor. */
+.story-options[data-settled="true"] .story-option:hover {
+  border-color: var(--p-ink-3);
+  background: var(--p-bg-2);
+}
+.story-commit,
+.story-final {
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  border-radius: 6px;
+  border: 1px solid var(--p-ink-3);
+  padding: 0 18px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.story-commit:hover {
+  border-color: var(--p-ink);
+}
+.story-final {
+  border-color: var(--final);
+}
+.story-commit:disabled,
+.story-final:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.story-input {
+  margin-top: 6px;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 6px;
+  border: 1px solid var(--p-line);
+  background: var(--p-bg-2);
+  padding: 0 12px;
+  font-size: 16px;
+  letter-spacing: 0.05em;
+}
+
+.story-details summary {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  cursor: pointer;
+  color: var(--p-ink);
+  font-size: 14.5px;
+  text-decoration: underline;
+  text-decoration-color: var(--p-line);
+  text-underline-offset: 4px;
+}
+
+/* The evidence arriving: a short fade, and the leader drawn down to the
+   trailer. Nothing else moves. */
+@keyframes story-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes story-leader {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.story-reveal {
+  animation: story-reveal 260ms ease-out both;
+}
+.story-leader {
+  animation: story-leader 320ms 120ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-reveal,
+  .story-leader {
+    animation: none;
+  }
+}

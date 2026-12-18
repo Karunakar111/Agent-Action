@@ -9,6 +9,7 @@ import {
   correctionsBy,
   newestFirst,
   sentenceOf,
+  timesOf,
   topLevel,
 } from "@/lib/trail";
 import type { TrailFilter } from "@/lib/trail";
@@ -20,6 +21,10 @@ const SAME_SHIFT = "2026-08-04";
 export interface OpenCorrection {
   action: string;
   cost: string;
+  /** Must be confirmed by the operator before the follow-up is offered. */
+  check?: string;
+  /** When the operator confirmed it. */
+  checkedAt?: string;
 }
 
 /** Today's entries read as a time; older ones need the day too. */
@@ -34,7 +39,8 @@ function DecisionChip({ entry }: { entry: TrailEntry }) {
     return <Chip className="border-primary/50 bg-primary-dim text-text">Override</Chip>;
   }
   if (entry.decision === "approve") return <Chip>Approved</Chip>;
-  return <Chip>No action</Chip>;
+  if (entry.decision === "report") return <Chip>Camera check</Chip>;
+  return <Chip>Rejected</Chip>;
 }
 
 function Entry({
@@ -43,9 +49,11 @@ function Entry({
   open,
   correctKey,
   onCorrect,
+  onCheck,
 }: {
   entry: TrailEntry;
   corrections: TrailEntry[];
+  onCheck?: () => void;
   /** The correction still available on this entry, if any. */
   open?: OpenCorrection;
   /** The digit that fires it, so it costs one keystroke from here. */
@@ -58,7 +66,10 @@ function Entry({
         <span className="font-mono text-[12px] text-muted">{when(entry)}</span>
         <span className="text-[12px] text-dim">{entry.operator}</span>
         <DecisionChip entry={entry} />
-        {entry.reversed && <Chip>Reversed</Chip>}
+        {entry.againstEvidence && (
+          <Chip className="border-warn/50 text-warn-strong">Against the dock schedule</Chip>
+        )}
+        {entry.reversed && <Chip>Undone</Chip>}
         {corrections.length > 0 && <Chip>Corrected</Chip>}
       </div>
 
@@ -66,10 +77,14 @@ function Entry({
         {sentenceOf(entry)}
         {/* A hand-written sentence already carries its own result; appending
             the outcome to it says the same thing twice. */}
-        {!entry.sentence && entry.outcome && (
+        {(!entry.sentence || entry.eventId) && entry.outcome && (
           <span className="text-dim"> {entry.outcome}</span>
         )}
       </p>
+
+      {timesOf(entry) && (
+        <p className="mt-1 font-mono text-[11px] text-muted">{timesOf(entry)}</p>
+      )}
 
       {/*
         The correcting action's real home. The offer above the queue only
@@ -78,16 +93,27 @@ function Entry({
       */}
       {open && onCorrect && (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <button
-            type="button"
-            onClick={onCorrect}
-            className="rounded-[4px] border border-line-strong bg-raised px-3 py-1.5 text-[13px] text-text hover:border-primary"
-          >
-            {open.action}
-            {correctKey && (
-              <kbd className="ml-2 font-mono text-[11px] text-muted">{correctKey}</kbd>
-            )}
-          </button>
+          {open.check && !open.checkedAt ? (
+            <button
+              type="button"
+              onClick={onCheck}
+              className="rounded-[4px] border border-line-strong bg-raised px-3 py-1.5 text-[13px] text-text hover:border-primary"
+            >
+              I have checked: {open.check.charAt(0).toLowerCase()}
+              {open.check.slice(1)}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onCorrect}
+              className="rounded-[4px] border border-line-strong bg-raised px-3 py-1.5 text-[13px] text-text hover:border-primary"
+            >
+              {open.action}
+              {correctKey && (
+                <kbd className="ml-2 font-mono text-[11px] text-muted">{correctKey}</kbd>
+              )}
+            </button>
+          )}
           <p className="flex-1 text-[12px] leading-relaxed text-muted">
             A follow-up action, not an undo. {open.cost}
           </p>
@@ -117,8 +143,10 @@ export function ActivityTrail({
   correctable,
   onFilter,
   onCorrect,
+  onCheck,
 }: {
   entries: TrailEntry[];
+  onCheck: (entryId: string) => void;
   filter: TrailFilter;
   /** Entry id → the correction still open on it. */
   correctable: Map<string, OpenCorrection>;
@@ -140,7 +168,7 @@ export function ActivityTrail({
         <div>
           <h1 className="text-[17px] font-medium text-text">Activity</h1>
           <p className="mt-1 text-[13px] text-dim">
-            {total} decision{total === 1 ? "" : "s"} recorded across this shift and earlier
+            {total} entr{total === 1 ? "y" : "ies"} recorded across this shift and earlier
             ones.
           </p>
         </div>
@@ -170,9 +198,9 @@ export function ActivityTrail({
       </header>
 
       <p className="mt-3 max-w-2xl text-[12px] leading-relaxed text-muted">
-        Overrides come first because they are where the agent and the yard disagree — the
-        entries worth reading are the ones where a person knew something the cameras could
-        not see.
+        Overrides come first because they are where the agent and the yard disagree. The
+        entries worth reading are the ones where a person, or the dock schedule, knew
+        something the cameras could not see.
       </p>
 
       {shown.length === 0 ? (
@@ -190,6 +218,7 @@ export function ActivityTrail({
                 open={open}
                 correctKey={at >= 0 ? at + 1 : undefined}
                 onCorrect={open ? () => onCorrect(entry.id) : undefined}
+                onCheck={open?.check ? () => onCheck(entry.id) : undefined}
               />
             );
           })}
@@ -205,7 +234,7 @@ function Empty({ filter }: { filter: TrailFilter }) {
     overrides:
       "An entry appears here when an operator picks a different action from the one the agent proposed.",
     everything:
-      "Every approve, override and no-action decision lands here, in the order it happened.",
+      "Every approve, override and reject decision lands here, in the order it happened.",
     corrections:
       "When a correctable action is followed by its corrective action, both entries appear here, linked.",
   };

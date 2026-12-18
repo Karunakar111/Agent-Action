@@ -1,29 +1,5 @@
 [
   {
-    "id": "dec-8812",
-    "at": "2026-08-04T13:50:00Z",
-    "operator": "M. Reyes",
-    "plate": "T-4471-K",
-    "decision": "override",
-    "sentence": "M. Reyes released T-4471-K as a scheduled delivery instead of towing it. Permit 4471 covers the north fire lane until 14:30.",
-    "authorises": {
-      "permit": "4471",
-      "until": "2026-08-04T14:30:00Z"
-    },
-    "kind": "decision",
-    "proposed": {
-      "id": "tow",
-      "label": "Dispatch tow to north fire lane",
-      "band": "clear"
-    },
-    "took": {
-      "id": "hold",
-      "label": "Log as permitted, hold until 14:30",
-      "reversibility": "reversible"
-    },
-    "outcome": "Permit 4471 covers the north fire lane until 14:30."
-  },
-  {
     "id": "dec-8806",
     "at": "2026-08-04T13:31:00Z",
     "operator": "M. Reyes",
@@ -39,7 +15,7 @@
     "took": {
       "id": "tone",
       "label": "Sound the bay 2 warning tone",
-      "reversibility": "reversible"
+      "reversibility": "correctable"
     },
     "outcome": "The tone played in bay 2. The driver moved off the walkway."
   },
@@ -53,10 +29,10 @@
     "kind": "decision",
     "proposed": {
       "id": "tow",
-      "label": "Dispatch tow to the south fire lane",
+      "label": "Dispatch tow to Loading Zone A",
       "band": "clear"
     },
-    "demotedBecause": "the agent reads the lane, it cannot read the maintenance board",
+    "demotedBecause": "the maintenance board shows a lift engineer booked there, and the camera agent cannot read the maintenance board",
     "took": {
       "id": "radio",
       "label": "Radio the dock supervisor",
@@ -127,7 +103,7 @@
       "label": "Stop the bay 1 conveyor",
       "band": "review"
     },
-    "demotedBecause": "the agent reads the bay, it cannot read the shift roster",
+    "demotedBecause": "the shift roster shows a marshal on bay 1, and the camera agent cannot read the shift roster",
     "took": {
       "id": "radio",
       "label": "Radio the bay 1 marshal",
@@ -145,12 +121,12 @@
     "kind": "decision",
     "proposed": {
       "id": "tow",
-      "label": "Dispatch tow to the east loading bay",
+      "label": "Dispatch tow to Loading Zone B",
       "band": "clear"
     },
     "took": {
       "id": "hold",
-      "label": "Log as permitted, hold until 09:15",
+      "label": "Log as scheduled delivery until 09:15",
       "reversibility": "reversible"
     },
     "reversed": true,
@@ -162,11 +138,11 @@
     "operator": "M. Reyes",
     "plate": "T-4471-K",
     "decision": "override",
-    "sentence": "M. Reyes radioed the dock supervisor instead of towing T-4471-K. Same lane, same delivery window.",
+    "sentence": "M. Reyes radioed the dock supervisor instead of towing T-4471-K from Loading Zone C. The supervisor found it waiting for a bay.",
     "kind": "decision",
     "proposed": {
       "id": "tow",
-      "label": "Dispatch tow to north fire lane",
+      "label": "Dispatch tow to Loading Zone C",
       "band": "clear"
     },
     "took": {
@@ -174,7 +150,7 @@
       "label": "Radio the dock supervisor",
       "reversibility": "correctable"
     },
-    "outcome": "Same lane, same delivery window. The agent kept watching."
+    "outcome": "The supervisor found it waiting for a bay. The agent kept watching."
   },
   {
     "id": "dec-8752",
@@ -186,14 +162,14 @@
     "kind": "decision",
     "proposed": {
       "id": "tow",
-      "label": "Dispatch tow to the north fire lane",
+      "label": "Dispatch tow to Loading Zone C",
       "band": "clear"
     },
     "rejectedFor": {
-      "id": "misaimed",
-      "label": "Stop proposing on camera 7 until it is checked"
+      "id": "view",
+      "label": "The camera view is wrong"
     },
-    "outcome": "Camera 7 went quiet and was queued for maintenance. It came back on 3 Aug."
+    "outcome": "The proposal was closed. Camera 7 was reported for a check separately and came back on 3 Aug."
   },
   {
     "id": "dec-8703",
@@ -201,19 +177,25 @@
     "operator": "D. Okonkwo",
     "plate": "T-4471-K",
     "decision": "override",
-    "sentence": "D. Okonkwo logged T-4471-K as permitted instead of towing it. Permit 4471, unloading until 09:30.",
+    "sentence": "D. Okonkwo logged T-4471-K as a scheduled delivery instead of towing it. The dock schedule showed exception D-4402 until 09:30.",
     "kind": "decision",
     "proposed": {
       "id": "tow",
-      "label": "Dispatch tow to north fire lane",
+      "label": "Dispatch tow to Loading Zone C",
       "band": "clear"
     },
     "took": {
       "id": "hold",
-      "label": "Log as permitted, hold until 09:30",
+      "label": "Log as scheduled delivery until 09:30",
       "reversibility": "reversible"
     },
-    "outcome": "Permit 4471, unloading until 09:30."
+    "outcome": "Logged under exception D-4402 until 09:30.",
+    "evidence": {
+      "status": "conflict",
+      "recordId": "D-4402",
+      "retrievedAt": "2026-08-01T09:03:12Z",
+      "recheckedAtDecision": true
+    }
   },
   {
     "id": "dec-8664",
@@ -225,12 +207,12 @@
     "kind": "decision",
     "proposed": {
       "id": "tow",
-      "label": "Dispatch tow to the south fire lane",
+      "label": "Dispatch tow to Loading Zone A",
       "band": "clear"
     },
     "took": {
       "id": "tow",
-      "label": "Dispatch tow to the south fire lane",
+      "label": "Dispatch tow to Loading Zone A",
       "reversibility": "final"
     },
     "outcome": "Team A removed it at 23:06. The haulier was billed."

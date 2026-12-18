@@ -1,4 +1,4 @@
-import { formatClock } from "./events";
+import { formatClock, formatClockSeconds, iso, ms } from "./time";
 import { OPERATOR } from "./types";
 import type {
   Action,
@@ -8,6 +8,7 @@ import type {
   Reversibility,
   TrailEntry,
   TriageEvent,
+  Verification,
 } from "./types";
 
 /** A decision the operator has made but the console has not yet written down. */
@@ -16,23 +17,24 @@ export interface Outcome {
   decision: Decision;
   action: Action | null;
   reason?: RejectReason;
-  /** The action band at the moment it was decided, for the trail sentence. */
+  /** The action band at the moment it was decided, for the log. */
   band: ConfidenceBand;
-  /** Set when the console overruled the agent's own confidence. */
+  /** Set when the console lowered the agent's own confidence. */
   demotedBecause?: string;
+  /** Decision time, from the session clock. Not the detection time. */
+  at: string;
+  /** What the console had verified at decision time. */
+  verification: Verification;
+  /** Why the operator went against verified or unchecked evidence. */
+  againstReason?: string;
+  /** The camera frame a vehicle action relied on. */
+  seenAt?: string;
 }
 
-/**
- * Why the console demotes, in the console's own words. It is the same
- * sentence the demotion band leads with on the card — the log should not
- * paraphrase what the operator was actually shown.
- */
-export const DEMOTION_REASON = "the agent reads the lane, it cannot read the permit log";
-
 const BAND_WORD: Record<ConfidenceBand, string> = {
-  clear: "clear",
-  check: "worth a check",
-  review: "needs review",
+  clear: "high confidence",
+  check: "medium confidence",
+  review: "low confidence",
 };
 
 /** What the operator can still do about an outcome, once it exists. */
@@ -56,34 +58,22 @@ export function correctionCostOf(outcome: Outcome): string | undefined {
     : outcome.action!.correctionCost;
 }
 
-/** What happened, as fact. Past tense — the window has closed. */
+/** What happened, as fact. Past tense: the window has closed. */
 export function outcomeOf(outcome: Outcome): string {
-  return outcome.decision === "reject"
-    ? outcome.reason!.outcome
-    : outcome.action!.outcome;
+  return outcome.decision === "reject" ? outcome.reason!.outcome : outcome.action!.outcome;
 }
 
 /** What is happening, while it still can be called back. */
 export function progressiveOf(outcome: Outcome): string {
   const source =
     outcome.decision === "reject" ? outcome.reason!.progressive : outcome.action!.progressive;
-  // Only reversible things have an in-flight moment; anything else has
-  // already landed and is described as fact.
   return source ?? outcomeOf(outcome);
 }
 
-/**
- * Which event this was, in the fewest characters that identify it.
- *
- * The strip is read while the operator is already looking at a different
- * vehicle, so this is the first thing on it. Without it, "log as permitted"
- * is an action with no subject and the undo window is undecidable.
- */
+/** What was done, as a label. A reject has no action, which is its point. */
 export function tookLabelOf(entry: TrailEntry): string {
-  // A reject has no `took` — there was no action, which is the whole point
-  // of it. Reversibility on a reject is still real (silencing a camera costs
-  // something), so rejects reach these states and must not read `took`.
-  return entry.took?.label ?? "taking no action";
+  if (entry.decision === "report") return entry.took?.label ?? "Camera check requested";
+  return entry.took?.label ?? "Rejected, no action taken";
 }
 
 export function whereOf(event: TriageEvent): string {
@@ -93,145 +83,219 @@ export function whereOf(event: TriageEvent): string {
 /** What was actually done, in the operator's words. */
 export function labelOf(outcome: Outcome): string {
   return outcome.decision === "reject"
-    ? `no action — ${outcome.reason!.label.toLowerCase()}`
+    ? `rejected: ${outcome.reason!.label.toLowerCase()}`
     : outcome.action!.label;
 }
 
-
+/** What the console had verified, as one clause for the log. */
+function evidenceClause(entry: TrailEntry): string | null {
+  const e = entry.evidence;
+  if (!e) return null;
+  const when = e.retrievedAt ? ` (read at ${formatClockSeconds(e.retrievedAt)})` : "";
+  switch (e.status) {
+    case "conflict":
+      return `The dock schedule showed ${e.recordId ?? "a booking"} for this vehicle${when}.`;
+    case "expired":
+      return `The dock schedule showed ${e.recordId ?? "a booking"} had already ended${when}.`;
+    case "supports":
+      return `The dock schedule had nothing for this vehicle${when}.`;
+    case "unavailable":
+      return "The dock schedule could not be read, so nothing was verified.";
+    default:
+      return null;
+  }
+}
 
 /**
  * The one place an entry becomes prose.
  *
- * A future reader has none of this context — they have the log and nothing
- * else. So an entry names what the agent wanted, whether the console
- * overruled it, what the operator did instead, and what happened in the
- * world, in that order.
- *
- * Entries that predate the structured fields fall back to their authored
- * `sentence`, which is why they are not a special case anywhere else.
+ * A future reader has the log and nothing else. So an entry says what the
+ * agent recommended, what the console verified, what the operator did, and
+ * when each thing happened, in that order.
  */
 export function sentenceOf(entry: TrailEntry): string {
-  // An authored sentence wins. History from earlier shifts is written by
-  // hand and quoted in two places — the release record on the card and the
-  // trail — so both read this one field and cannot drift apart.
   if (entry.sentence) return entry.sentence;
   if (!entry.proposed) return "";
 
   const parts: string[] = [
-    `The agent proposed ${entry.proposed.label.toLowerCase()} on ${
+    `The agent recommended ${entry.proposed.label.toLowerCase()} for ${
       entry.where ?? entry.plate
     } (${BAND_WORD[entry.proposed.band]}).`,
   ];
 
+  const evidence = evidenceClause(entry);
+  if (evidence) parts.push(evidence);
+
   if (entry.demotedBecause) {
-    parts.push(`The console demoted it: ${entry.demotedBecause}.`);
+    parts.push(`The console lowered its confidence: ${entry.demotedBecause}.`);
   }
 
   if (entry.decision === "approve") {
-    parts.push(`${entry.operator} agreed.`);
+    parts.push(`${entry.operator} approved it.`);
   } else if (entry.decision === "override") {
-    parts.push(`${entry.operator} changed it to ${tookLabelOf(entry).toLowerCase()}.`);
-  } else {
-    parts.push(
-      `${entry.operator} took no action — ${entry.rejectedFor!.label.toLowerCase()}.`,
-    );
+    parts.push(`${entry.operator} chose ${tookLabelOf(entry).toLowerCase()} instead.`);
+  } else if (entry.decision === "reject") {
+    parts.push(`${entry.operator} rejected it: ${entry.rejectedFor!.label.toLowerCase()}.`);
   }
 
-  // Stated before the outcome, because it changes what the outcome means.
+  if (entry.honours) {
+    parts.push(`This follows booking ${entry.honours.recordId} in the dock schedule, recorded as the supporting evidence.`);
+  }
+  if (entry.seenAt) {
+    parts.push(`The camera showed the vehicle still there at ${formatClockSeconds(entry.seenAt)}.`);
+  }
+
+  if (entry.againstEvidence) {
+    parts.push(`Went ahead against the dock schedule. Reason given: ${entry.againstEvidence.reason.toLowerCase()}.`);
+  }
+
   if (entry.reversed) {
-    parts.push("Then took it back inside the undo window, so it never ran.");
+    parts.push("Then undone inside the undo window, so it never ran.");
   }
 
   return parts.join(" ");
 }
 
+/** Detected, checked, decided, lands: the four times, kept apart. */
+export function timesOf(entry: TrailEntry): string | null {
+  if (!entry.detectedAt) return null;
+  const parts = [`Detected ${formatClock(entry.detectedAt)}`];
+  if (entry.evidence?.retrievedAt) {
+    parts.push(`schedule read ${formatClockSeconds(entry.evidence.retrievedAt)}`);
+  }
+  parts.push(`decided ${formatClockSeconds(entry.at)}`);
+  if (entry.executedAt && !entry.reversed) {
+    parts.push(`ran ${formatClockSeconds(entry.executedAt)}`);
+  }
+  if (entry.executesAt && !entry.reversed) {
+    parts.push(`lands about ${formatClock(entry.executesAt)}`);
+  }
+  return parts.join(" · ");
+}
+
 /** Session ids are distinguishable from the seeded `dec-` ones on sight. */
 let seq = 0;
-const nextId = (prefix: string) => `${prefix}-${(seq += 1)}`;
+/** Unique across reloads too, so a restored session never collides with a new entry. */
+const nextId = (prefix: string) =>
+  `${prefix}-s${Date.now().toString(36)}${(seq += 1).toString(36)}`;
 
 /**
- * `at` comes from the event, not the wall clock. The fixtures are a frozen
- * afternoon; stamping entries with today's date would sort them away from
- * the shift they belong to and quietly break `crossCheck`, which compares
- * decision time against when the agent saw the frame.
+ * `at` is the decision time from the session clock, which runs inside the
+ * fixtures' afternoon. It is never the detection time: those are different
+ * facts, and the log keeps both.
  */
 export function entryFor(outcome: Outcome): TrailEntry {
-  const { event, decision, action, reason } = outcome;
-  const authorises =
-    action?.id === "hold" ? { permit: "4471", until: "2026-08-04T14:30:00Z" } : undefined;
+  const { event, decision, action, reason, verification: v } = outcome;
 
   const entry: TrailEntry = {
     id: nextId("dec"),
-    at: event.recordedAt,
+    at: outcome.at,
     operator: OPERATOR,
     plate: event.plate,
     decision,
-    // Filled in below, once the structured fields it reads from are set.
     sentence: "",
     kind: "decision",
     demotedBecause: outcome.demotedBecause,
     eventId: event.id,
     where: whereOf(event),
+    detectedAt: event.recordedAt,
+    executesAt: action?.executesAfterMinutes
+      ? iso(ms(outcome.at) + action.executesAfterMinutes * 60000)
+      : undefined,
+    // Immediate actions run at the decision. A reversible one runs when its
+    // window closes, and the console stamps it then.
+    executedAt:
+      action && action.reversibility !== "reversible" && !action.executesAfterMinutes ? outcome.at : undefined,
     proposed: { id: event.proposal.id, label: event.proposal.label, band: outcome.band },
-    // Populated on approve too, so no reader has to know that agreeing
-    // means taking what was proposed.
+    evidence:
+      v.status === "not-applicable"
+        ? undefined
+        : {
+            status: v.status,
+            recordId: v.record?.id,
+            retrievedAt: v.retrievedAt ?? undefined,
+            recheckedAtDecision: true,
+          },
+    againstEvidence: outcome.againstReason ? { reason: outcome.againstReason } : undefined,
+    // Honouring a booking is recorded with the booking itself, so the log
+    // says why without asking the operator for a reason.
+    honours:
+      action?.alignsWithRecord && v.status === "conflict" && v.record
+        ? { recordId: v.record.id, retrievedAt: v.retrievedAt ?? undefined }
+        : undefined,
+    seenAt: action?.needsPresence ? outcome.seenAt : undefined,
     took: action
       ? { id: action.id, label: action.label, reversibility: action.reversibility }
       : undefined,
     rejectedFor: reason ? { id: reason.id, label: reason.label } : undefined,
     outcome: outcomeOf(outcome),
-    ...(authorises ? { authorises } : {}),
   };
 
   return { ...entry, sentence: sentenceOf(entry) };
 }
 
+/** A camera check request. Its own entry: it is not a decision on the proposal. */
+export function reportEntry(event: TriageEvent, at: string): TrailEntry {
+  const issue = event.cameraIssue;
+  return {
+    id: nextId("rep"),
+    at,
+    operator: OPERATOR,
+    plate: event.plate,
+    decision: "report",
+    sentence: `${OPERATOR} requested a check of ${event.camera}. Monitoring stayed on.`,
+    kind: "maintenance",
+    eventId: event.id,
+    where: event.camera,
+    took: { id: issue.id, label: issue.label, reversibility: issue.reversibility },
+    outcome: issue.outcome,
+  };
+}
+
 /**
- * The same decision, taken back inside its window.
- *
- * One entry, not two. A reversal is not a second decision the operator made —
- * it is the first one not standing. `authorises` goes with it, because
- * nothing was authorised in the end.
+ * The same decision, taken back inside its window. One entry, not two: a
+ * reversal is the first decision not standing.
  */
-export function reversedEntry(entry: TrailEntry): TrailEntry {
-  const rest = { ...entry };
-  // Nothing was authorised in the end, and `crossCheck` must not find one.
-  delete rest.authorises;
+export function reversedEntry(entry: TrailEntry, at: string): TrailEntry {
   const reversed: TrailEntry = {
-    ...rest,
+    ...entry,
+    // The cached sentence describes the decision standing. Rebuild it.
+    sentence: "",
     reversed: true,
-    outcome: "Nothing was dispatched, and nothing left this console.",
+    outcome: `Undone at ${formatClockSeconds(at)}. Nothing left this console.`,
   };
   return { ...reversed, sentence: sentenceOf(reversed) };
 }
 
 /**
- * A correction is a new decision, not an edit. It gets its own entry and its
- * own line in the log, because that is what happened: the operator did one
- * thing, then did another thing about it.
+ * A correction is a new decision, not an edit, with its own time.
  */
-export function correctionFor(entry: TrailEntry, correctingAction: string): TrailEntry {
+export function correctionFor(
+  entry: TrailEntry,
+  correctingAction: string,
+  at: string,
+  checked?: { what: string; at: string },
+): TrailEntry {
+  const confirmed = checked
+    ? `${OPERATOR} confirmed ${checked.what.charAt(0).toLowerCase()}${checked.what.slice(1)} at ${formatClockSeconds(checked.at)}, then followed up: `
+    : `${OPERATOR} followed up: `;
   return {
     id: nextId("cor"),
-    at: entry.at,
+    at,
+    executedAt: at,
     operator: OPERATOR,
     plate: entry.plate,
     decision: entry.decision,
-    // The correcting action is written as an instruction — "radio again to
-    // stand down" — so it is quoted rather than conjugated into the sentence.
-    sentence: `${entry.operator} corrected it: ${correctingAction.toLowerCase()}.`,
+    sentence: `${confirmed}${correctingAction.toLowerCase()}.`,
     kind: "correction",
     eventId: entry.eventId,
     corrects: entry.id,
-    outcome: `A new action, not an undo — ${
-      entry.took?.label.toLowerCase() ?? "the decision above"
-    } still happened.`,
+    outcome: `A new action, not an undo. ${entry.took?.label ?? "The decision above"} still happened.`,
   };
 }
 
 export type TrailFilter = "overrides" | "everything" | "corrections";
 
-/** Overrides first — they are where the system is failing or learning. */
 export const FILTER_CYCLE: TrailFilter[] = ["overrides", "everything", "corrections"];
 
 export const FILTER_LABEL: Record<TrailFilter, string> = {
@@ -242,8 +306,7 @@ export const FILTER_LABEL: Record<TrailFilter, string> = {
 
 /**
  * Filtering runs over top-level entries only. A correction inherits its
- * parent's visibility, so it never double-counts under `overrides` and never
- * floats free of the decision it is about.
+ * parent's visibility.
  */
 export function topLevel(entries: TrailEntry[], filter: TrailFilter): TrailEntry[] {
   const decisions = entries.filter((e) => e.kind !== "correction");
@@ -252,15 +315,7 @@ export function topLevel(entries: TrailEntry[], filter: TrailFilter): TrailEntry
   return decisions.filter((e) => entries.some((c) => c.corrects === e.id));
 }
 
-/**
- * The entries currently showing that still have a correction open, in the
- * order they appear. They get number keys, so a correction that has scrolled
- * out of the strip costs `t` and one digit rather than a hunt through the
- * tab order — correcting must never cost more than agreeing did.
- *
- * Both the list and the key handler derive from this, so the number beside a
- * control is always the key that fires it.
- */
+/** Entries showing that still have a correction open, keyed 1 to 9. */
 export function correctableInView(
   entries: TrailEntry[],
   filter: TrailFilter,
@@ -272,7 +327,6 @@ export function correctableInView(
     .slice(0, 9);
 }
 
-/** The reverse of `corrects`, derived so it cannot disagree with itself. */
 export function correctionsBy(entries: TrailEntry[]): Map<string, TrailEntry[]> {
   const map = new Map<string, TrailEntry[]>();
   for (const entry of entries) {
@@ -282,9 +336,12 @@ export function correctionsBy(entries: TrailEntry[]): Map<string, TrailEntry[]> 
   return map;
 }
 
-/** Newest first. A log is read from the top. */
+/** Newest first. Ties keep insertion order reversed, so a later write sits on top. */
 export function newestFirst(entries: TrailEntry[]): TrailEntry[] {
-  return [...entries].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  return entries
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => ms(b.e.at) - ms(a.e.at) || b.i - a.i)
+    .map(({ e }) => e);
 }
 
 export const clockOf = (entry: TrailEntry) => formatClock(entry.at);

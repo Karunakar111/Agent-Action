@@ -2,10 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { useConsole } from "./ConsoleProvider";
-import { BandChip, DemotedChip } from "./StatusChip";
-import { crossCheck } from "@/lib/console";
+import { CaseStatusChip } from "./StatusChip";
+import type { Placed } from "@/lib/priority";
 import { waitingFor } from "@/lib/site";
-import type { TrailEntry, TriageEvent } from "@/lib/types";
+import type { CrossCheck } from "@/lib/types";
 
 /**
  * What is actually waiting.
@@ -15,7 +15,7 @@ import type { TrailEntry, TriageEvent } from "@/lib/types";
  * structural work so each row can stay short.
  */
 export function QueueRail() {
-  const { rail, browsing, openAt, waiting, entries } = useConsole();
+  const { rail, browsing, openAt, waiting, now, shortcuts } = useConsole();
 
   return (
     <nav
@@ -28,49 +28,55 @@ export function QueueRail() {
           <span className="text-dim">{Math.max(waiting, 0)}</span> waiting
         </p>
       </div>
+      <p className="shrink-0 border-b border-line px-3 py-1.5 text-[11px] leading-relaxed text-muted">
+        Safety first, then time limited, then longest wait.
+      </p>
 
       <ul className="min-h-0 flex-1 overflow-y-auto">
-        {rail.map(({ event, done, current }) => (
+        {rail.map(({ placed, done, current, check }) => (
           <Row
-            key={event.id}
-            event={event}
-            trail={entries}
+            key={placed.event.id}
+            placed={placed}
+            check={check}
+            now={now}
             done={done}
             current={current}
-            browsed={browsing === event.id}
-            onOpen={() => openAt(event.id)}
+            browsed={browsing === placed.event.id}
+            onOpen={() => openAt(placed.event.id)}
           />
         ))}
       </ul>
 
-      <p className="shrink-0 border-t border-line px-3 py-2 text-[11px] text-muted">
-        <kbd className="font-mono text-dim">j</kbd>{" "}
-        <kbd className="font-mono text-dim">k</kbd> to move ·{" "}
-        <kbd className="font-mono text-dim">↵</kbd> to open
-      </p>
+      {shortcuts && (
+        <p className="shrink-0 border-t border-line px-3 py-2 text-[11px] text-muted">
+          <kbd className="font-mono text-dim">j</kbd>{" "}
+          <kbd className="font-mono text-dim">k</kbd> to move,{" "}
+          <kbd className="font-mono text-dim">↵</kbd> to open
+        </p>
+      )}
     </nav>
   );
 }
 
 function Row({
-  event,
-  trail,
+  placed,
+  check,
+  now,
   done,
   current,
   browsed,
   onOpen,
 }: {
-  event: TriageEvent;
-  trail: TrailEntry[];
+  placed: Placed;
+  check: CrossCheck;
+  now: string;
   done: boolean;
   current: boolean;
   browsed: boolean;
   onOpen: () => void;
 }) {
   const ref = useRef<HTMLLIElement>(null);
-  // The console's verdict, so a demoted proposal is visible here and not
-  // only once the operator has opened it.
-  const check = crossCheck(event, trail);
+  const event = placed.event;
 
   useEffect(() => {
     if (browsed) ref.current?.scrollIntoView({ block: "nearest" });
@@ -96,7 +102,7 @@ function Row({
             {event.plate === "—" ? event.zone : event.plate}
           </span>
           <span className="shrink-0 font-mono text-[11px] text-muted">
-            {done ? "Done" : waitingFor(event.recordedAt)}
+            {done ? "Done" : `Waiting ${waitingFor(event.recordedAt, now)}`}
           </span>
         </span>
 
@@ -105,8 +111,8 @@ function Row({
         </span>
 
         <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <BandChip band={check.actionBand} />
-          {check.demoted && <DemotedChip />}
+          <span className="text-[11px] text-dim">{placed.why}</span>
+          <CaseStatusChip check={check} />
           <span className="ml-auto truncate font-mono text-[10px] text-muted">
             {event.frame.cameraLabel}
           </span>
